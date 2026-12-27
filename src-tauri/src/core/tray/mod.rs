@@ -23,6 +23,7 @@ use anyhow::Result;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{
     AppHandle, Wry,
@@ -63,6 +64,7 @@ type ProxyMenuItem = (Option<Submenu<Wry>>, Vec<Box<dyn IsMenuItem<Wry>>>);
 
 const TRAY_CLICK_DEBOUNCE_MS: u64 = 300;
 pub const TRAY_ID: &str = "clash-verge-rev-tray";
+static MENU_UPDATE_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 static TOOLTIP_VERSION: LazyLock<&'static str> = LazyLock::new(|| {
     let v = env!("CARGO_PKG_VERSION");
@@ -211,6 +213,21 @@ impl Tray {
         Ok(())
     }
 
+    pub fn schedule_menu_update(&self) {
+        if handle::Handle::global().is_exiting() {
+            return;
+        }
+        let generation = MENU_UPDATE_GENERATION.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
+        AsyncHandler::spawn(move || async move {
+            if MENU_UPDATE_GENERATION.load(Ordering::Acquire) != generation {
+                return;
+            }
+            if let Err(err) = Self::global().update_menu().await {
+                logging!(warn, Type::Tray, "Failed to update tray menu asynchronously: {err}");
+            }
+        });
+    }
+
     pub async fn update_menu(&self) -> Result<()> {
         if handle::Handle::global().is_exiting() {
             logging!(debug, Type::Tray, "应用正在退出，跳过托盘菜单更新");
@@ -227,6 +244,7 @@ impl Tray {
         };
 
         let verge = Config::verge().await;
+        let clash = Config::clash().await;
         let fetch_proxy_groups =
             include_proxy_groups && verge.latest_arc().tray_proxy_groups_display_mode.as_deref() != Some("disable");
 
@@ -239,12 +257,21 @@ impl Tray {
             let runtime = Config::runtime().await.latest_arc();
             let runtime_proxy_groups_order = runtime.config.as_ref().map(tray_group_order);
 
+            if let Some(proxies) = proxy_nodes_data.as_ref() {
+                let clash_guard = clash.latest_arc();
+                let mode = clash_guard
+                    .0
+                    .get("mode")
+                    .and_then(|mode| mode.as_str())
+                    .unwrap_or("rule");
+                crate::utils::proxy_toast::cache_node_from_proxies(mode, runtime.config.as_ref(), &proxies.proxies);
+            }
+
             (proxy_nodes_data, runtime_proxy_groups_order)
         } else {
             (None, None)
         };
 
-        let clash = Config::clash().await;
         let profiles = Config::profiles().await;
 
         let (tx, rx) = tokio::sync::oneshot::channel();
@@ -1008,7 +1035,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn common_default_tray_icon_is_grayscale() -> Result<()> {
+    fn common_default_tray_icon_is_black_and_white() -> Result<()> {
         let verge = IVerge {
             #[cfg(target_os = "macos")]
             tray_icon: Some("colorful".into()),
@@ -1017,7 +1044,7 @@ mod tests {
         let common_bytes = TrayState::default_icon(&verge, IconKind::Common);
         let image = tray_image(&common_bytes)?;
 
-        let mut has_gray_background = false;
+        let mut has_black_background = false;
         let mut has_white_foreground = false;
         let (pixels, remainder) = image.rgba().as_chunks::<4>();
         assert!(remainder.is_empty());
@@ -1025,17 +1052,17 @@ mod tests {
             if a == 0 {
                 continue;
             }
-            assert_eq!(r, g, "common tray icon must be grayscale");
-            assert_eq!(g, b, "common tray icon must be grayscale");
-            if a == 255 && (64..=180).contains(&r) {
-                has_gray_background = true;
+            assert_eq!(r, g, "common tray icon must be monochrome");
+            assert_eq!(g, b, "common tray icon must be monochrome");
+            if a == 255 && r <= 32 {
+                has_black_background = true;
             }
             if a == 255 && r >= 245 {
                 has_white_foreground = true;
             }
         }
 
-        assert!(has_gray_background, "common tray icon should have a gray background");
+        assert!(has_black_background, "common tray icon should have a black background");
         assert!(has_white_foreground, "common tray icon should have a white foreground");
         assert_ne!(
             common_bytes.as_ref(),

@@ -149,6 +149,9 @@ impl Hotkey {
             }
             HotkeyFunction::ToggleSystemProxy => {
                 AsyncHandler::spawn(async move || {
+                    if WindowManager::get_main_window_state() != WindowState::VisibleFocused {
+                        proxy_toast::warm_wake();
+                    }
                     if let Some(is_proxy_enabled) = feat::toggle_system_proxy().await
                         && WindowManager::get_main_window_state() != WindowState::VisibleFocused
                     {

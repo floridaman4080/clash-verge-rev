@@ -93,6 +93,7 @@ async fn resolve_setup() {
     Handle::refresh_clash();
     refresh_tray_menu().await;
     resolve_done();
+    crate::utils::proxy_toast::schedule_prewarm();
 }
 
 fn init_scheme() {

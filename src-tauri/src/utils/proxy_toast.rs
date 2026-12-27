@@ -6,23 +6,28 @@ use serde::Serialize;
 use serde_yaml_ng::{Mapping, Value};
 use std::{
     collections::{HashMap, HashSet},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::Duration,
 };
 use tauri::{Manager as _, WebviewWindow, utils::config::Color, webview::PageLoadEvent};
 use tauri_plugin_mihomo::models::{Proxy, ProxyType};
 
 const TOAST_LABEL: &str = "proxy-toast";
-const TOAST_WIDTH: f64 = 304.0;
-const TOAST_HEIGHT: f64 = 84.0;
-const TOAST_MARGIN: f64 = 16.0;
-const DISPLAY_DURATION_MS: u64 = 2000;
-const EXIT_ANIMATION_GRACE_MS: u64 = 260;
-const PROXY_QUERY_TIMEOUT: Duration = Duration::from_millis(500);
+const TOAST_WIDTH: f64 = 340.0;
+const TOAST_HEIGHT: f64 = 98.0;
+const TOAST_MARGIN_X: f64 = 16.0;
+const TOAST_MARGIN_Y: f64 = 14.0;
+const DISPLAY_DURATION_MS: u64 = 2200;
+const FALLBACK_HIDE_MS: u64 = 15_000;
+const PREWARM_DELAY: Duration = Duration::from_millis(1200);
+const PROXY_QUERY_TIMEOUT: Duration = Duration::from_millis(400);
 const MAX_CHAIN_DEPTH: usize = 16;
 
 static TOAST_GENERATION: AtomicU64 = AtomicU64::new(0);
+static WINDOW_READY: AtomicBool = AtomicBool::new(false);
+static WINDOW_CREATING: AtomicBool = AtomicBool::new(false);
 static LATEST_PAYLOAD: Mutex<Option<(u64, String)>> = Mutex::new(None);
+static LAST_KNOWN_NODE: Mutex<Option<String>> = Mutex::new(None);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +35,7 @@ struct ProxyToastPayload {
     generation: u64,
     enabled: bool,
     title: &'static str,
+    badge: &'static str,
     node_label: &'static str,
     node: Option<String>,
     theme: &'static str,
@@ -141,6 +147,12 @@ fn resolve_current_node(
     Some(follow_selection_chain(proxies, root))
 }
 
+pub(crate) fn cache_node_from_proxies(mode: &str, runtime_config: Option<&Mapping>, proxies: &HashMap<String, Proxy>) {
+    if let Some(node) = resolve_current_node(mode, runtime_config, proxies) {
+        *LAST_KNOWN_NODE.lock() = Some(node);
+    }
+}
+
 async fn fetch_current_node() -> Option<String> {
     let mode = Config::clash()
         .await
@@ -152,7 +164,9 @@ async fn fetch_current_node() -> Option<String> {
         .to_owned();
 
     if mode.eq_ignore_ascii_case("direct") {
-        return Some("DIRECT".to_owned());
+        let direct = "DIRECT".to_owned();
+        *LAST_KNOWN_NODE.lock() = Some(direct.clone());
+        return Some(direct);
     }
 
     let runtime = Config::runtime().await.latest_arc();
@@ -161,7 +175,11 @@ async fn fetch_current_node() -> Option<String> {
         .ok()
         .and_then(Result::ok)?;
 
-    resolve_current_node(&mode, runtime.config.as_ref(), &proxies.proxies)
+    let resolved = resolve_current_node(&mode, runtime.config.as_ref(), &proxies.proxies);
+    if let Some(node) = resolved.as_ref() {
+        *LAST_KNOWN_NODE.lock() = Some(node.clone());
+    }
+    resolved
 }
 
 fn position_bottom_right(window: &WebviewWindow) {
@@ -178,16 +196,17 @@ fn position_bottom_right(window: &WebviewWindow) {
     let work = monitor.work_area();
     let width_px = (TOAST_WIDTH * scale).round() as i32;
     let height_px = (TOAST_HEIGHT * scale).round() as i32;
-    let margin_px = (TOAST_MARGIN * scale).round() as i32;
-    let x = work.position.x + work.size.width as i32 - width_px - margin_px;
-    let y = work.position.y + work.size.height as i32 - height_px - margin_px;
+    let margin_x_px = (TOAST_MARGIN_X * scale).round() as i32;
+    let margin_y_px = (TOAST_MARGIN_Y * scale).round() as i32;
+    let x = work.position.x + work.size.width as i32 - width_px - margin_x_px;
+    let y = work.position.y + work.size.height as i32 - height_px - margin_y_px;
 
     logging_error!(Type::Window, window.set_position(tauri::PhysicalPosition::new(x, y)));
 }
 
-fn schedule_auto_hide(generation: u64) {
+fn schedule_fallback_hide(generation: u64) {
     AsyncHandler::spawn(move || async move {
-        tokio::time::sleep(Duration::from_millis(DISPLAY_DURATION_MS + EXIT_ANIMATION_GRACE_MS)).await;
+        tokio::time::sleep(Duration::from_millis(FALLBACK_HIDE_MS)).await;
         if TOAST_GENERATION.load(Ordering::Acquire) != generation {
             return;
         }
@@ -204,19 +223,25 @@ fn schedule_auto_hide(generation: u64) {
     });
 }
 
-fn show_or_create_window(app_handle: &tauri::AppHandle, generation: u64, payload_json: &str) {
-    *LATEST_PAYLOAD.lock() = Some((generation, payload_json.to_owned()));
+fn display_on_ready_window(window: &WebviewWindow, generation: u64, payload_json: &str) {
+    position_bottom_right(window);
+    let script = format!("window.__PROXY_TOAST_INITIAL__ = {payload_json}; window.__showProxyToast?.({payload_json});");
+    logging_error!(Type::Window, window.eval(&script));
+    logging_error!(Type::Window, window.show());
+    schedule_fallback_hide(generation);
+}
 
-    if let Some(window) = app_handle.get_webview_window(TOAST_LABEL) {
-        position_bottom_right(&window);
-        let script = format!("window.__showProxyToast?.({payload_json});");
-        logging_error!(Type::Window, window.eval(&script));
-        logging_error!(Type::Window, window.show());
-        schedule_auto_hide(generation);
+fn ensure_toast_window(app_handle: &tauri::AppHandle) {
+    if app_handle.get_webview_window(TOAST_LABEL).is_some()
+        || WINDOW_CREATING
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+    {
         return;
     }
 
-    let init_script = format!("window.__PROXY_TOAST_INITIAL__ = {payload_json};");
+    WINDOW_READY.store(false, Ordering::Release);
+
     let builder =
         tauri::WebviewWindowBuilder::new(app_handle, TOAST_LABEL, tauri::WebviewUrl::App("toast.html".into()))
             .title("")
@@ -230,23 +255,21 @@ fn show_or_create_window(app_handle: &tauri::AppHandle, generation: u64, payload
             .focusable(false)
             .visible(false)
             .background_color(Color(0, 0, 0, 0))
-            .initialization_script(&init_script)
             .on_page_load(move |window, payload| {
                 if payload.event() != PageLoadEvent::Finished {
                     return;
                 }
-                let latest = LATEST_PAYLOAD.lock().clone();
-                let Some((latest_gen, latest_json)) = latest else {
+                WINDOW_READY.store(true, Ordering::Release);
+                WINDOW_CREATING.store(false, Ordering::Release);
+
+                let pending = LATEST_PAYLOAD.lock().take();
+                let Some((latest_gen, latest_json)) = pending else {
                     return;
                 };
                 if TOAST_GENERATION.load(Ordering::Acquire) != latest_gen {
                     return;
                 }
-                position_bottom_right(&window);
-                let script = format!("window.__showProxyToast?.({latest_json});");
-                logging_error!(Type::Window, window.eval(&script));
-                logging_error!(Type::Window, window.show());
-                schedule_auto_hide(latest_gen);
+                display_on_ready_window(&window, latest_gen, &latest_json);
             });
 
     match builder.build() {
@@ -254,9 +277,80 @@ fn show_or_create_window(app_handle: &tauri::AppHandle, generation: u64, payload
             position_bottom_right(&window);
         }
         Err(err) => {
+            WINDOW_CREATING.store(false, Ordering::Release);
             logging!(warn, Type::Window, "Failed to create proxy toast window: {err}");
         }
     }
+}
+
+pub(crate) fn schedule_prewarm() {
+    AsyncHandler::spawn(|| async {
+        tokio::time::sleep(PREWARM_DELAY).await;
+        if handle::Handle::global().is_exiting() {
+            return;
+        }
+        let app_handle = handle::Handle::app_handle();
+        let dispatch_handle = app_handle.clone();
+        let _ = app_handle.run_on_main_thread(move || {
+            if !handle::Handle::global().is_exiting() {
+                ensure_toast_window(&dispatch_handle);
+            }
+        });
+        let _ = fetch_current_node().await;
+    });
+}
+
+pub(crate) fn warm_wake() {
+    if handle::Handle::global().is_exiting() {
+        return;
+    }
+    let app_handle = handle::Handle::app_handle();
+    let dispatch_handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        if let Some(window) = dispatch_handle.get_webview_window(TOAST_LABEL) {
+            if WINDOW_READY.load(Ordering::Acquire) {
+                position_bottom_right(&window);
+                let _ = window.eval("void 0;");
+            }
+        } else {
+            ensure_toast_window(&dispatch_handle);
+        }
+    });
+}
+
+fn show_or_create_window(app_handle: &tauri::AppHandle, generation: u64, payload_json: &str) {
+    if let Some(window) = app_handle.get_webview_window(TOAST_LABEL)
+        && WINDOW_READY.load(Ordering::Acquire)
+    {
+        *LATEST_PAYLOAD.lock() = None;
+        display_on_ready_window(&window, generation, payload_json);
+        return;
+    }
+
+    *LATEST_PAYLOAD.lock() = Some((generation, payload_json.to_owned()));
+    ensure_toast_window(app_handle);
+}
+
+fn push_node_update(generation: u64, node: Option<String>) {
+    if TOAST_GENERATION.load(Ordering::Acquire) != generation {
+        return;
+    }
+    let Ok(node_json) = serde_json::to_string(&node) else {
+        return;
+    };
+    let app_handle = handle::Handle::app_handle();
+    let dispatch_handle = app_handle.clone();
+    let _ = app_handle.run_on_main_thread(move || {
+        if TOAST_GENERATION.load(Ordering::Acquire) != generation {
+            return;
+        }
+        if let Some(window) = dispatch_handle.get_webview_window(TOAST_LABEL)
+            && WINDOW_READY.load(Ordering::Acquire)
+        {
+            let script = format!("window.__updateProxyToastNode?.({generation}, {node_json});");
+            logging_error!(Type::Window, window.eval(&script));
+        }
+    });
 }
 
 pub(crate) async fn show_system_proxy_toast(enabled: bool) {
@@ -267,22 +361,37 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
     let generation = TOAST_GENERATION.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
     let verge = Config::verge().await.latest_arc();
     let zh = is_chinese_language(verge.language.as_deref());
-    let title = match (zh, enabled) {
-        (true, true) => "已打开系统代理",
-        (true, false) => "已关闭系统代理",
-        (false, true) => "System Proxy Enabled",
-        (false, false) => "System Proxy Disabled",
+    let title = if zh { "系统代理" } else { "System Proxy" };
+    let badge = match (zh, enabled) {
+        (true, true) => "已开启",
+        (true, false) => "已关闭",
+        (false, true) => "ON",
+        (false, false) => "OFF",
     };
-    let node_label = if zh { "当前节点" } else { "Current Node" };
+    let node_label = if zh { "当前节点" } else { "Node" };
     let theme = resolve_theme(verge.theme_mode.as_deref());
-    let node = fetch_current_node().await;
+
+    let is_direct = Config::clash()
+        .await
+        .latest_arc()
+        .0
+        .get("mode")
+        .and_then(Value::as_str)
+        .is_some_and(|mode| mode.eq_ignore_ascii_case("direct"));
+
+    let initial_node = if is_direct {
+        Some("DIRECT".to_owned())
+    } else {
+        LAST_KNOWN_NODE.lock().clone()
+    };
 
     let payload = ProxyToastPayload {
         generation,
         enabled,
         title,
+        badge,
         node_label,
-        node,
+        node: initial_node.clone(),
         theme,
         duration_ms: DISPLAY_DURATION_MS,
     };
@@ -299,10 +408,21 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
         }
         show_or_create_window(&dispatch_handle, generation, &payload_json);
     });
+
+    if !is_direct {
+        AsyncHandler::spawn(move || async move {
+            let fresh_node = fetch_current_node().await;
+            if fresh_node != initial_node {
+                push_node_update(generation, fresh_node);
+            }
+        });
+    }
 }
 
 pub(crate) fn close_toast() {
     TOAST_GENERATION.fetch_add(1, Ordering::AcqRel);
+    WINDOW_READY.store(false, Ordering::Release);
+    WINDOW_CREATING.store(false, Ordering::Release);
     *LATEST_PAYLOAD.lock() = None;
     let app_handle = handle::Handle::app_handle();
     let dispatch_handle = app_handle.clone();

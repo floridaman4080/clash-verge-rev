@@ -13,7 +13,6 @@ use crate::{
 };
 use anyhow::Result;
 use clash_verge_draft::DraftTransaction;
-use clash_verge_logging::{Type, logging_error};
 use serde_yaml_ng::Mapping;
 use std::sync::Arc;
 use tokio::sync::MutexGuard;
@@ -76,7 +75,7 @@ async fn ensure_effect(
                 hotkey::Hotkey::global().update(hotkeys.to_owned()).await?;
             }
         }
-        Effect::TrayMenu => tray::Tray::global().update_menu().await?,
+        Effect::TrayMenu => {}
         Effect::TrayIcon => {
             tray::Tray::global()
                 .update_icon(&Config::verge().await.latest_arc())
@@ -135,13 +134,7 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
     }
     let result: Result<()> = async {
         for effect in effects.before_commit.iter().copied() {
-            let result = Box::pin(ensure_effect(effect, verge_patch, manager, &update)).await;
-            if matches!(patch, Patch::Clash(_)) && effect == Effect::TrayMenu {
-                // Tray failures must not reject an applied Clash mode change.
-                logging_error!(Type::Tray, result);
-            } else {
-                result?;
-            }
+            Box::pin(ensure_effect(effect, verge_patch, manager, &update)).await?;
         }
         match patch {
             Patch::Verge { persist: true, .. } => verge.latest_arc().save_file().await?,
@@ -172,6 +165,9 @@ pub(super) async fn apply(config_write: &MutexGuard<'_, ()>, patch: Patch<'_>, e
         return Err(error);
     }
     transaction.commit();
+    if effects.before_commit.contains(&Effect::TrayMenu) {
+        tray::Tray::global().schedule_menu_update();
+    }
     match patch {
         Patch::Verge { patch, .. } => {
             if patch.auto_check_update == Some(false) {

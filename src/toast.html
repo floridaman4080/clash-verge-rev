@@ -20,27 +20,84 @@
         overflow: hidden;
         background: transparent;
         font-family:
-          'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', system-ui,
-          -apple-system, sans-serif;
+          'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI',
+          'PingFang SC', 'Microsoft YaHei UI', system-ui, -apple-system,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
       }
 
       body {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 6px;
+        padding: 14px;
       }
 
       .toast {
-        --bg: rgba(28, 32, 42, 0.94);
-        --bg-hover: rgba(36, 41, 54, 0.97);
-        --border: rgba(255, 255, 255, 0.11);
-        --shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
-        --title: #f3f6fb;
-        --subtitle: rgba(226, 232, 240, 0.72);
-        --accent: #10b981;
-        --accent-bg: rgba(16, 185, 129, 0.18);
-        --progress-track: rgba(255, 255, 255, 0.08);
+        --surface: linear-gradient(
+          155deg,
+          #1c1e24 0%,
+          #121418 56%,
+          #0c0d10 100%
+        );
+        --surface-hover: linear-gradient(
+          155deg,
+          #21242c 0%,
+          #15181e 56%,
+          #0f1014 100%
+        );
+        --border: rgba(255, 255, 255, 0.095);
+        --border-hover: rgba(255, 255, 255, 0.16);
+        --top-specular: linear-gradient(
+          90deg,
+          transparent 4%,
+          rgba(110, 231, 183, 0.34) 20%,
+          rgba(255, 255, 255, 0.16) 52%,
+          rgba(255, 255, 255, 0.05) 78%,
+          transparent 96%
+        );
+        --shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.07),
+          0 12px 24px -6px rgba(0, 0, 0, 0.58),
+          0 3px 8px -2px rgba(0, 0, 0, 0.36);
+
+        --title: #f5f7fa;
+        --label: rgba(203, 213, 225, 0.48);
+        --node: rgba(241, 245, 249, 0.9);
+        --sep: rgba(255, 255, 255, 0.2);
+
+        --accent: #34d399;
+        --accent-strong: #10b981;
+        --ambient: radial-gradient(
+          ellipse 185px 104px at 10% 50%,
+          rgba(16, 185, 129, 0.19),
+          transparent 76%
+        );
+
+        --orb-bg: linear-gradient(
+          150deg,
+          rgba(16, 185, 129, 0.22) 0%,
+          rgba(16, 185, 129, 0.06) 100%
+        );
+        --orb-ring: rgba(52, 211, 153, 0.34);
+        --orb-glow:
+          inset 0 1px 1px rgba(255, 255, 255, 0.16),
+          0 0 18px rgba(16, 185, 129, 0.2);
+        --orb-fg: #6ee7b7;
+
+        --pill-bg: rgba(16, 185, 129, 0.14);
+        --pill-border: rgba(52, 211, 153, 0.26);
+        --pill-fg: #6ee7b7;
+        --dot-bg: #34d399;
+        --dot-glow: 0 0 7px rgba(52, 211, 153, 0.9);
+
+        --progress-track: rgba(255, 255, 255, 0.06);
+        --progress-fill: linear-gradient(
+          90deg,
+          rgba(16, 185, 129, 0.28) 0%,
+          #34d399 100%
+        );
 
         position: relative;
         width: 100%;
@@ -48,73 +105,216 @@
         display: flex;
         align-items: center;
         gap: 12px;
-        padding: 0 14px;
-        border-radius: 12px;
-        background: var(--bg);
+        padding: 0 14px 0 13px;
+        border-radius: 16px;
+        background: var(--surface);
         border: 1px solid var(--border);
         box-shadow: var(--shadow);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
         cursor: pointer;
         overflow: hidden;
         opacity: 0;
-        transform: translateX(14px) scale(0.98);
+        transform: translate3d(0, 10px, 0) scale(0.96);
+        will-change: transform, opacity;
         transition:
-          opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
-          transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-          background-color 140ms ease;
+          border-color 160ms ease,
+          background 160ms ease;
+      }
+
+      .toast::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: var(--top-specular);
+        pointer-events: none;
+        z-index: 2;
+      }
+
+      .toast::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--ambient);
+        pointer-events: none;
+        z-index: 0;
+        transition: opacity 220ms ease;
       }
 
       .toast:hover {
-        background: var(--bg-hover);
-      }
-
-      .toast[data-theme='light'] {
-        --bg: rgba(255, 255, 255, 0.96);
-        --bg-hover: rgba(248, 250, 252, 0.98);
-        --border: rgba(15, 23, 42, 0.09);
-        --shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
-        --title: #0f172a;
-        --subtitle: rgba(51, 65, 85, 0.76);
-        --progress-track: rgba(15, 23, 42, 0.06);
+        background: var(--surface-hover);
+        border-color: var(--border-hover);
       }
 
       .toast[data-enabled='false'] {
-        --accent: #64748b;
-        --accent-bg: rgba(100, 116, 139, 0.18);
+        --top-specular: linear-gradient(
+          90deg,
+          transparent 6%,
+          rgba(255, 255, 255, 0.18) 30%,
+          rgba(255, 255, 255, 0.07) 72%,
+          transparent 95%
+        );
+        --node: rgba(203, 213, 225, 0.62);
+        --accent: #94a3b8;
+        --accent-strong: #64748b;
+        --ambient: radial-gradient(
+          ellipse 175px 98px at 10% 50%,
+          rgba(255, 255, 255, 0.06),
+          transparent 76%
+        );
+        --orb-bg: linear-gradient(
+          150deg,
+          rgba(255, 255, 255, 0.09) 0%,
+          rgba(255, 255, 255, 0.025) 100%
+        );
+        --orb-ring: rgba(255, 255, 255, 0.14);
+        --orb-glow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+        --orb-fg: #cbd5e1;
+        --pill-bg: rgba(255, 255, 255, 0.065);
+        --pill-border: rgba(255, 255, 255, 0.11);
+        --pill-fg: #9ca3af;
+        --dot-bg: #6b7280;
+        --dot-glow: none;
+        --progress-fill: linear-gradient(
+          90deg,
+          rgba(148, 163, 184, 0.18) 0%,
+          rgba(203, 213, 225, 0.62) 100%
+        );
+      }
+
+      .toast[data-theme='light'] {
+        --surface: linear-gradient(
+          155deg,
+          #ffffff 0%,
+          #f9fafb 58%,
+          #f3f5f8 100%
+        );
+        --surface-hover: linear-gradient(
+          155deg,
+          #ffffff 0%,
+          #fbfcfd 58%,
+          #f6f8fb 100%
+        );
+        --border: rgba(15, 23, 42, 0.085);
+        --border-hover: rgba(15, 23, 42, 0.15);
+        --top-specular: linear-gradient(
+          90deg,
+          transparent 6%,
+          rgba(255, 255, 255, 1) 35%,
+          rgba(255, 255, 255, 0.7) 75%,
+          transparent 95%
+        );
+        --shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.95),
+          0 12px 24px -8px rgba(15, 23, 42, 0.16),
+          0 3px 8px -2px rgba(15, 23, 42, 0.07);
+
+        --title: #0f172a;
+        --label: rgba(71, 85, 105, 0.62);
+        --node: rgba(15, 23, 42, 0.88);
+        --sep: rgba(15, 23, 42, 0.18);
+
+        --ambient: radial-gradient(
+          ellipse 185px 104px at 10% 50%,
+          rgba(16, 185, 129, 0.115),
+          transparent 76%
+        );
+        --orb-bg: linear-gradient(
+          150deg,
+          rgba(16, 185, 129, 0.15) 0%,
+          rgba(16, 185, 129, 0.045) 100%
+        );
+        --orb-ring: rgba(16, 185, 129, 0.28);
+        --orb-glow:
+          inset 0 1px 1px rgba(255, 255, 255, 0.8),
+          0 2px 12px rgba(16, 185, 129, 0.14);
+        --orb-fg: #059669;
+
+        --pill-bg: rgba(16, 185, 129, 0.1);
+        --pill-border: rgba(16, 185, 129, 0.22);
+        --pill-fg: #047857;
+        --dot-bg: #10b981;
+        --dot-glow: 0 0 6px rgba(16, 185, 129, 0.65);
+
+        --progress-track: rgba(15, 23, 42, 0.055);
+        --progress-fill: linear-gradient(
+          90deg,
+          rgba(16, 185, 129, 0.25) 0%,
+          #10b981 100%
+        );
+      }
+
+      .toast[data-theme='light'][data-enabled='false'] {
+        --node: rgba(51, 65, 85, 0.64);
+        --ambient: radial-gradient(
+          ellipse 175px 98px at 10% 50%,
+          rgba(15, 23, 42, 0.045),
+          transparent 76%
+        );
+        --orb-bg: linear-gradient(
+          150deg,
+          rgba(15, 23, 42, 0.07) 0%,
+          rgba(15, 23, 42, 0.02) 100%
+        );
+        --orb-ring: rgba(15, 23, 42, 0.115);
+        --orb-glow: inset 0 1px 1px rgba(255, 255, 255, 0.75);
+        --orb-fg: #334155;
+
+        --pill-bg: rgba(15, 23, 42, 0.055);
+        --pill-border: rgba(15, 23, 42, 0.1);
+        --pill-fg: #475569;
+        --dot-bg: #94a3b8;
+        --dot-glow: none;
+
+        --progress-fill: linear-gradient(
+          90deg,
+          rgba(100, 116, 139, 0.18) 0%,
+          rgba(71, 85, 105, 0.52) 100%
+        );
       }
 
       .toast.visible {
         opacity: 1;
-        transform: translateX(0) scale(1);
+        transform: translate3d(0, 0, 0) scale(1);
+      }
+
+      .toast.entering {
+        animation: toast-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      .toast.bumping {
+        animation: toast-bump 190ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
 
       .toast.leaving {
-        opacity: 0;
-        transform: translateY(4px) scale(0.97);
-        transition:
-          opacity 200ms ease-in,
-          transform 200ms ease-in;
+        animation: toast-leave 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
       }
 
-      .icon-badge {
-        flex: 0 0 36px;
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
+      .orb {
+        position: relative;
+        z-index: 1;
+        flex: 0 0 38px;
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
         display: flex;
         align-items: center;
         justify-content: center;
-        background: var(--accent-bg);
-        color: var(--accent);
+        background: var(--orb-bg);
+        border: 1px solid var(--orb-ring);
+        box-shadow: var(--orb-glow);
+        color: var(--orb-fg);
         transition:
-          background-color 160ms ease,
-          color 160ms ease;
+          background 200ms ease,
+          border-color 200ms ease,
+          box-shadow 200ms ease,
+          color 200ms ease;
       }
 
-      .icon-badge svg {
-        width: 20px;
-        height: 20px;
+      .orb svg {
+        width: 19px;
+        height: 19px;
         display: none;
       }
 
@@ -127,31 +327,77 @@
       }
 
       .content {
+        position: relative;
+        z-index: 1;
         min-width: 0;
         flex: 1;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 3px;
+        gap: 4px;
+      }
+
+      .header-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        min-width: 0;
       }
 
       .title {
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 600;
-        line-height: 1.25;
+        letter-spacing: -0.015em;
+        line-height: 1.2;
         color: var(--title);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
 
+      .status-pill {
+        flex: 0 0 auto;
+        height: 20px;
+        padding: 0 9px 0 7.5px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: var(--pill-bg);
+        border: 1px solid var(--pill-border);
+        color: var(--pill-fg);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        line-height: 1;
+        transition:
+          background 180ms ease,
+          border-color 180ms ease,
+          color 180ms ease;
+      }
+
+      .status-dot {
+        width: 5.5px;
+        height: 5.5px;
+        border-radius: 999px;
+        background: var(--dot-bg);
+        box-shadow: var(--dot-glow);
+        transition:
+          background 180ms ease,
+          box-shadow 180ms ease;
+      }
+
+      .toast[data-enabled='true'] .status-dot {
+        animation: dot-pulse 1.8s ease-in-out infinite;
+      }
+
       .node-row {
         display: flex;
         align-items: center;
         gap: 5px;
-        font-size: 12px;
+        font-size: 11.5px;
         line-height: 1.25;
-        color: var(--subtitle);
         min-width: 0;
       }
 
@@ -159,16 +405,31 @@
         display: none;
       }
 
-      .node-dot {
-        flex: 0 0 6px;
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--accent);
-        opacity: 0.9;
+      .node-icon {
+        flex: 0 0 12px;
+        width: 12px;
+        height: 12px;
+        color: var(--label);
       }
 
-      .node-text {
+      .node-label {
+        flex: 0 0 auto;
+        color: var(--label);
+        font-weight: 400;
+      }
+
+      .node-sep {
+        flex: 0 0 auto;
+        width: 2.5px;
+        height: 2.5px;
+        border-radius: 999px;
+        background: var(--sep);
+      }
+
+      .node-value {
+        min-width: 0;
+        color: var(--node);
+        font-weight: 500;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -176,18 +437,64 @@
 
       .progress-track {
         position: absolute;
-        left: 0;
-        right: 0;
+        left: 16px;
+        right: 16px;
         bottom: 0;
-        height: 2px;
+        height: 1.5px;
+        border-radius: 999px;
         background: var(--progress-track);
+        overflow: hidden;
+        z-index: 2;
       }
 
       .progress-bar {
         height: 100%;
         width: 100%;
+        border-radius: 999px;
         transform-origin: left center;
-        background: var(--accent);
+        background: var(--progress-fill);
+        will-change: transform;
+      }
+
+      .toast.paused .progress-bar {
+        animation-play-state: paused !important;
+      }
+
+      @keyframes toast-enter {
+        0% {
+          opacity: 0;
+          transform: translate3d(0, 10px, 0) scale(0.955);
+        }
+        100% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
+
+      @keyframes toast-bump {
+        0% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+        42% {
+          opacity: 1;
+          transform: translate3d(0, -1.5px, 0) scale(1.016);
+        }
+        100% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+      }
+
+      @keyframes toast-leave {
+        0% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate3d(0, 5px, 0) scale(0.965);
+        }
       }
 
       @keyframes shrink {
@@ -198,26 +505,85 @@
           transform: scaleX(0);
         }
       }
+
+      @keyframes dot-pulse {
+        0%,
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.65;
+          transform: scale(0.86);
+        }
+      }
     </style>
   </head>
   <body>
-    <div id="toast" class="toast" data-theme="dark" data-enabled="true" role="status">
-      <div class="icon-badge" aria-hidden="true">
-        <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          <path d="m9 12 2 2 4-4" />
-        </svg>
-        <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <div
+      id="toast"
+      class="toast"
+      data-theme="dark"
+      data-enabled="true"
+      role="status"
+    >
+      <div class="orb" aria-hidden="true">
+        <svg
+          class="icon-on"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <circle cx="12" cy="12" r="9" />
-          <line x1="9" y1="9" x2="15" y2="15" />
-          <line x1="15" y1="9" x2="9" y2="15" />
+          <path d="M3.6 9h16.8" />
+          <path d="M3.6 15h16.8" />
+          <path d="M11.5 3a15 15 0 0 0 0 18" />
+          <path d="M12.5 3a15 15 0 0 1 0 18" />
+        </svg>
+        <svg
+          class="icon-off"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.85"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+          <line x1="12" y1="2.5" x2="12" y2="11.5" />
         </svg>
       </div>
       <div class="content">
-        <div id="toast-title" class="title"></div>
+        <div class="header-row">
+          <div id="toast-title" class="title"></div>
+          <div class="status-pill">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="toast-badge"></span>
+          </div>
+        </div>
         <div id="toast-node-row" class="node-row" hidden>
-          <span class="node-dot"></span>
-          <span id="toast-node" class="node-text"></span>
+          <svg
+            class="node-icon"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="4" cy="8" r="2" />
+            <circle cx="12" cy="4.5" r="2" />
+            <circle cx="12" cy="11.5" r="2" />
+            <path d="M6 7.2 10 5.3" />
+            <path d="M6 8.8 10 10.7" />
+          </svg>
+          <span id="toast-node-label" class="node-label"></span>
+          <span class="node-sep" aria-hidden="true"></span>
+          <span id="toast-node" class="node-value"></span>
         </div>
       </div>
       <div class="progress-track">

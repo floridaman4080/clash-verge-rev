@@ -27,7 +27,8 @@
       "capabilities": [
         "desktop-capability",
         "desktop-windows-capability",
-        "migrated"
+        "migrated",
+        "toast-capability"
       ]
     }
   }

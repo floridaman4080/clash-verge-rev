@@ -28,6 +28,12 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
+    rollupOptions: {
+      input: {
+        main: path.resolve('./src/index.html'),
+        toast: path.resolve('./src/toast.html'),
+      },
+    },
   },
   resolve: {
     alias: {

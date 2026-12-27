@@ -10,6 +10,7 @@ pub mod macos_launch_guard;
 pub(crate) mod network;
 pub use crate::core::notify::desktop as notification;
 pub mod port;
+pub(crate) mod proxy_toast;
 pub mod resolve;
 #[cfg(target_os = "windows")]
 pub mod schtasks;

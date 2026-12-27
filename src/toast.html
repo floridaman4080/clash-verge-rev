@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Proxy Status</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        font-family:
+          'Segoe UI Variable', 'Segoe UI', 'Microsoft YaHei UI', system-ui,
+          -apple-system, sans-serif;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px;
+      }
+
+      .toast {
+        --bg: rgba(28, 32, 42, 0.94);
+        --bg-hover: rgba(36, 41, 54, 0.97);
+        --border: rgba(255, 255, 255, 0.11);
+        --shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+        --title: #f3f6fb;
+        --subtitle: rgba(226, 232, 240, 0.72);
+        --accent: #10b981;
+        --accent-bg: rgba(16, 185, 129, 0.18);
+        --progress-track: rgba(255, 255, 255, 0.08);
+
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 14px;
+        border-radius: 12px;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        cursor: pointer;
+        overflow: hidden;
+        opacity: 0;
+        transform: translateX(14px) scale(0.98);
+        transition:
+          opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+          transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+          background-color 140ms ease;
+      }
+
+      .toast:hover {
+        background: var(--bg-hover);
+      }
+
+      .toast[data-theme='light'] {
+        --bg: rgba(255, 255, 255, 0.96);
+        --bg-hover: rgba(248, 250, 252, 0.98);
+        --border: rgba(15, 23, 42, 0.09);
+        --shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+        --title: #0f172a;
+        --subtitle: rgba(51, 65, 85, 0.76);
+        --progress-track: rgba(15, 23, 42, 0.06);
+      }
+
+      .toast[data-enabled='false'] {
+        --accent: #64748b;
+        --accent-bg: rgba(100, 116, 139, 0.18);
+      }
+
+      .toast.visible {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+
+      .toast.leaving {
+        opacity: 0;
+        transform: translateY(4px) scale(0.97);
+        transition:
+          opacity 200ms ease-in,
+          transform 200ms ease-in;
+      }
+
+      .icon-badge {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--accent-bg);
+        color: var(--accent);
+        transition:
+          background-color 160ms ease,
+          color 160ms ease;
+      }
+
+      .icon-badge svg {
+        width: 20px;
+        height: 20px;
+        display: none;
+      }
+
+      .toast[data-enabled='true'] .icon-on {
+        display: block;
+      }
+
+      .toast[data-enabled='false'] .icon-off {
+        display: block;
+      }
+
+      .content {
+        min-width: 0;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 3px;
+      }
+
+      .title {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.25;
+        color: var(--title);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .node-row {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12px;
+        line-height: 1.25;
+        color: var(--subtitle);
+        min-width: 0;
+      }
+
+      .node-row[hidden] {
+        display: none;
+      }
+
+      .node-dot {
+        flex: 0 0 6px;
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--accent);
+        opacity: 0.9;
+      }
+
+      .node-text {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .progress-track {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 2px;
+        background: var(--progress-track);
+      }
+
+      .progress-bar {
+        height: 100%;
+        width: 100%;
+        transform-origin: left center;
+        background: var(--accent);
+      }
+
+      @keyframes shrink {
+        from {
+          transform: scaleX(1);
+        }
+        to {
+          transform: scaleX(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toast" class="toast" data-theme="dark" data-enabled="true" role="status">
+      <div class="icon-badge" aria-hidden="true">
+        <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+        <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="9" y1="9" x2="15" y2="15" />
+          <line x1="15" y1="9" x2="9" y2="15" />
+        </svg>
+      </div>
+      <div class="content">
+        <div id="toast-title" class="title"></div>
+        <div id="toast-node-row" class="node-row" hidden>
+          <span class="node-dot"></span>
+          <span id="toast-node" class="node-text"></span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="toast-progress" class="progress-bar"></div>
+      </div>
+    </div>
+    <script type="module" src="./toast/main.ts"></script>
+  </body>
+</html>

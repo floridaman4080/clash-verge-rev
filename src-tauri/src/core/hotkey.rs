@@ -2,7 +2,8 @@ use crate::core::notify::NoticeStatus;
 use crate::process::AsyncHandler;
 use crate::singleton;
 use crate::utils::notification::{NotificationEvent, notify_event};
-use crate::utils::window_manager::WindowManager;
+use crate::utils::proxy_toast;
+use crate::utils::window_manager::{WindowManager, WindowState};
 use crate::{
     config::Config,
     core::{CoreManager, handle, lightweight::entry_lightweight_mode},
@@ -148,8 +149,10 @@ impl Hotkey {
             }
             HotkeyFunction::ToggleSystemProxy => {
                 AsyncHandler::spawn(async move || {
-                    if let Some(is_proxy_enabled) = feat::toggle_system_proxy().await {
-                        notify_event(NotificationEvent::SystemProxyToggled(is_proxy_enabled)).await;
+                    if let Some(is_proxy_enabled) = feat::toggle_system_proxy().await
+                        && WindowManager::get_main_window_state() != WindowState::VisibleFocused
+                    {
+                        proxy_toast::show_system_proxy_toast(is_proxy_enabled).await;
                     }
                 });
             }

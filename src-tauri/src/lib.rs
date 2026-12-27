@@ -346,6 +346,10 @@ pub fn run() -> std::process::ExitCode {
     #[cfg(feature = "headless")]
     let context = tauri::test::mock_context(tauri::test::noop_assets());
     #[cfg(not(feature = "headless"))]
+    #[allow(
+        clippy::large_stack_frames,
+        reason = "tauri::generate_context! macro expands the static capability table on stack"
+    )]
     let context = tauri::generate_context!();
     let app = builder.build(context).unwrap_or_else(|e| {
         logging!(error, Type::Setup, "Failed to build Tauri application: {}", e);

@@ -1,0 +1,7 @@
+{
+  "identifier": "toast-capability",
+  "description": "Minimal permissions for the system proxy toast window",
+  "platforms": ["macOS", "windows", "linux"],
+  "windows": ["proxy-toast"],
+  "permissions": ["core:window:allow-hide"]
+}

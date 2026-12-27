@@ -1002,3 +1002,49 @@ fn on_menu_event(_: &AppHandle, event: MenuEvent) {
         }
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn common_default_tray_icon_is_grayscale() -> Result<()> {
+        let verge = IVerge {
+            #[cfg(target_os = "macos")]
+            tray_icon: Some("colorful".into()),
+            ..IVerge::default()
+        };
+        let common_bytes = TrayState::default_icon(&verge, IconKind::Common);
+        let image = tray_image(&common_bytes)?;
+
+        let mut has_gray_background = false;
+        let mut has_white_foreground = false;
+        let (pixels, remainder) = image.rgba().as_chunks::<4>();
+        assert!(remainder.is_empty());
+        for &[r, g, b, a] in pixels {
+            if a == 0 {
+                continue;
+            }
+            assert_eq!(r, g, "common tray icon must be grayscale");
+            assert_eq!(g, b, "common tray icon must be grayscale");
+            if a == 255 && (64..=180).contains(&r) {
+                has_gray_background = true;
+            }
+            if a == 255 && r >= 245 {
+                has_white_foreground = true;
+            }
+        }
+
+        assert!(has_gray_background, "common tray icon should have a gray background");
+        assert!(has_white_foreground, "common tray icon should have a white foreground");
+        assert_ne!(
+            common_bytes.as_ref(),
+            TrayState::default_icon(&verge, IconKind::SysProxy).as_ref()
+        );
+        assert_ne!(
+            common_bytes.as_ref(),
+            TrayState::default_icon(&verge, IconKind::Tun).as_ref()
+        );
+        Ok(())
+    }
+}

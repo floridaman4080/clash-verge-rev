@@ -1,6 +1,5 @@
 use crate::{config::Config, core::handle, process::AsyncHandler};
 use clash_verge_logging::{Type, logging, logging_error};
-use dark_light::{Mode as SystemTheme, detect as detect_system_theme};
 use parking_lot::Mutex;
 use serde::Serialize;
 use serde_yaml_ng::{Mapping, Value};
@@ -13,10 +12,10 @@ use tauri::{Manager as _, WebviewWindow, utils::config::Color, webview::PageLoad
 use tauri_plugin_mihomo::models::{Proxy, ProxyType};
 
 const TOAST_LABEL: &str = "proxy-toast";
-const TOAST_WIDTH: f64 = 340.0;
-const TOAST_HEIGHT: f64 = 98.0;
-const TOAST_MARGIN_X: f64 = 16.0;
-const TOAST_MARGIN_Y: f64 = 14.0;
+const TOAST_WIDTH: f64 = 360.0;
+const TOAST_HEIGHT: f64 = 138.0;
+const TOAST_MARGIN_X: f64 = 4.0;
+const TOAST_MARGIN_Y: f64 = 8.0;
 const DISPLAY_DURATION_MS: u64 = 2200;
 const FALLBACK_HIDE_MS: u64 = 15_000;
 const PREWARM_DELAY: Duration = Duration::from_millis(1200);
@@ -34,27 +33,13 @@ static LAST_KNOWN_NODE: Mutex<Option<String>> = Mutex::new(None);
 struct ProxyToastPayload {
     generation: u64,
     enabled: bool,
-    title: &'static str,
-    badge: &'static str,
-    node_label: &'static str,
+    status: &'static str,
     node: Option<String>,
-    theme: &'static str,
     duration_ms: u64,
 }
 
 fn is_chinese_language(language: Option<&str>) -> bool {
     language.is_some_and(|lang| lang.to_ascii_lowercase().starts_with("zh"))
-}
-
-fn resolve_theme(theme_mode: Option<&str>) -> &'static str {
-    match theme_mode {
-        Some("dark") => "dark",
-        Some("light") => "light",
-        _ => match detect_system_theme().ok() {
-            Some(SystemTheme::Light) => "light",
-            _ => "dark",
-        },
-    }
 }
 
 fn extract_match_rule_target(config: &Mapping) -> Option<&str> {
@@ -361,15 +346,12 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
     let generation = TOAST_GENERATION.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
     let verge = Config::verge().await.latest_arc();
     let zh = is_chinese_language(verge.language.as_deref());
-    let title = if zh { "系统代理" } else { "System Proxy" };
-    let badge = match (zh, enabled) {
+    let status = match (zh, enabled) {
         (true, true) => "已开启",
         (true, false) => "已关闭",
-        (false, true) => "ON",
-        (false, false) => "OFF",
+        (false, true) => "Enabled",
+        (false, false) => "Disabled",
     };
-    let node_label = if zh { "当前节点" } else { "Node" };
-    let theme = resolve_theme(verge.theme_mode.as_deref());
 
     let is_direct = Config::clash()
         .await
@@ -388,11 +370,8 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
     let payload = ProxyToastPayload {
         generation,
         enabled,
-        title,
-        badge,
-        node_label,
+        status,
         node: initial_node.clone(),
-        theme,
         duration_ms: DISPLAY_DURATION_MS,
     };
 

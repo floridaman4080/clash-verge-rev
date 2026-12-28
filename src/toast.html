@@ -20,7 +20,7 @@
         overflow: hidden;
         background: transparent;
         font-family:
-          'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI',
+          'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI',
           'PingFang SC', 'Microsoft YaHei UI', system-ui, -apple-system,
           sans-serif;
         -webkit-font-smoothing: antialiased;
@@ -31,93 +31,72 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 14px;
+        padding: 10px 6px 12px 14px;
       }
 
       .toast {
-        --surface: linear-gradient(
-          155deg,
-          #1c1e24 0%,
-          #121418 56%,
-          #0c0d10 100%
+        --base: #050608;
+        --glow-primary: radial-gradient(
+          ellipse 66% 145% at -2% 52%,
+          #ff5500 0%,
+          #dc2e00 32%,
+          rgba(138, 18, 0, 0.45) 58%,
+          transparent 84%
         );
-        --surface-hover: linear-gradient(
-          155deg,
-          #21242c 0%,
-          #15181e 56%,
-          #0f1014 100%
+        --glow-core: radial-gradient(
+          ellipse 42% 100% at 4% 78%,
+          rgba(255, 146, 24, 0.92) 0%,
+          rgba(255, 76, 0, 0.44) 46%,
+          transparent 80%
         );
-        --border: rgba(255, 255, 255, 0.095);
-        --border-hover: rgba(255, 255, 255, 0.16);
-        --top-specular: linear-gradient(
-          90deg,
-          transparent 4%,
-          rgba(110, 231, 183, 0.34) 20%,
-          rgba(255, 255, 255, 0.16) 52%,
-          rgba(255, 255, 255, 0.05) 78%,
-          transparent 96%
-        );
-        --shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.07),
-          0 12px 24px -6px rgba(0, 0, 0, 0.58),
-          0 3px 8px -2px rgba(0, 0, 0, 0.36);
-
-        --title: #f5f7fa;
-        --label: rgba(203, 213, 225, 0.48);
-        --node: rgba(241, 245, 249, 0.9);
-        --sep: rgba(255, 255, 255, 0.2);
-
-        --accent: #34d399;
-        --accent-strong: #10b981;
-        --ambient: radial-gradient(
-          ellipse 185px 104px at 10% 50%,
-          rgba(16, 185, 129, 0.19),
+        --glow-route: radial-gradient(
+          ellipse 44% 76% at 68% 66%,
+          rgba(220, 48, 0, 0.28) 0%,
           transparent 76%
         );
-
-        --orb-bg: linear-gradient(
-          150deg,
-          rgba(16, 185, 129, 0.22) 0%,
-          rgba(16, 185, 129, 0.06) 100%
+        --glow-accent: radial-gradient(
+          ellipse 58% 112% at 100% 90%,
+          rgba(24, 96, 184, 0.4) 0%,
+          rgba(12, 40, 84, 0.2) 48%,
+          transparent 82%
         );
-        --orb-ring: rgba(52, 211, 153, 0.34);
-        --orb-glow:
-          inset 0 1px 1px rgba(255, 255, 255, 0.16),
-          0 0 18px rgba(16, 185, 129, 0.2);
-        --orb-fg: #6ee7b7;
-
-        --pill-bg: rgba(16, 185, 129, 0.14);
-        --pill-border: rgba(52, 211, 153, 0.26);
-        --pill-fg: #6ee7b7;
-        --dot-bg: #34d399;
-        --dot-glow: 0 0 7px rgba(52, 211, 153, 0.9);
-
-        --progress-track: rgba(255, 255, 255, 0.06);
-        --progress-fill: linear-gradient(
+        --border: rgba(255, 255, 255, 0.11);
+        --border-hover: rgba(255, 255, 255, 0.19);
+        --rim-top: linear-gradient(
           90deg,
-          rgba(16, 185, 129, 0.28) 0%,
-          #34d399 100%
+          rgba(255, 190, 128, 0.42) 0%,
+          rgba(255, 108, 42, 0.22) 26%,
+          rgba(255, 255, 255, 0.07) 60%,
+          rgba(92, 172, 255, 0.14) 88%,
+          transparent 100%
         );
+        --node-color: rgba(255, 255, 255, 0.86);
+        --status-color: #ffffff;
 
         position: relative;
         width: 100%;
         height: 100%;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 0 14px 0 13px;
-        border-radius: 16px;
-        background: var(--surface);
+        border-radius: 20px;
+        background-color: var(--base);
+        background-image:
+          var(--glow-core),
+          var(--glow-primary),
+          var(--glow-route),
+          var(--glow-accent);
+        background-origin: border-box;
+        background-clip: border-box;
+        background-repeat: no-repeat;
         border: 1px solid var(--border);
-        box-shadow: var(--shadow);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.08),
+          0 10px 22px -6px rgba(0, 0, 0, 0.62),
+          0 3px 8px -2px rgba(0, 0, 0, 0.4);
         cursor: pointer;
         overflow: hidden;
         opacity: 0;
-        transform: translate3d(0, 10px, 0) scale(0.96);
+        transform: translate3d(14px, 0, 0) scale(0.96);
         will-change: transform, opacity;
-        transition:
-          border-color 160ms ease,
-          background 160ms ease;
+        transition: border-color 160ms ease;
       }
 
       .toast::before {
@@ -127,151 +106,51 @@
         left: 0;
         right: 0;
         height: 1px;
-        background: var(--top-specular);
+        background: var(--rim-top);
         pointer-events: none;
-        z-index: 2;
-      }
-
-      .toast::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: var(--ambient);
-        pointer-events: none;
-        z-index: 0;
-        transition: opacity 220ms ease;
+        z-index: 3;
       }
 
       .toast:hover {
-        background: var(--surface-hover);
         border-color: var(--border-hover);
       }
 
       .toast[data-enabled='false'] {
-        --top-specular: linear-gradient(
-          90deg,
-          transparent 6%,
-          rgba(255, 255, 255, 0.18) 30%,
-          rgba(255, 255, 255, 0.07) 72%,
-          transparent 95%
+        --base: #050506;
+        --glow-primary: radial-gradient(
+          ellipse 56% 132% at -6% 52%,
+          rgba(255, 255, 255, 0.36) 0%,
+          rgba(216, 216, 222, 0.16) 34%,
+          rgba(96, 96, 104, 0.05) 64%,
+          transparent 86%
         );
-        --node: rgba(203, 213, 225, 0.62);
-        --accent: #94a3b8;
-        --accent-strong: #64748b;
-        --ambient: radial-gradient(
-          ellipse 175px 98px at 10% 50%,
-          rgba(255, 255, 255, 0.06),
+        --glow-core: radial-gradient(
+          ellipse 28% 96% at 0% 74%,
+          rgba(255, 255, 255, 0.3) 0%,
+          rgba(255, 255, 255, 0.08) 46%,
+          transparent 78%
+        );
+        --glow-route: radial-gradient(
+          ellipse 40% 68% at 68% 66%,
+          rgba(255, 255, 255, 0.05) 0%,
           transparent 76%
         );
-        --orb-bg: linear-gradient(
-          150deg,
-          rgba(255, 255, 255, 0.09) 0%,
-          rgba(255, 255, 255, 0.025) 100%
-        );
-        --orb-ring: rgba(255, 255, 255, 0.14);
-        --orb-glow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
-        --orb-fg: #cbd5e1;
-        --pill-bg: rgba(255, 255, 255, 0.065);
-        --pill-border: rgba(255, 255, 255, 0.11);
-        --pill-fg: #9ca3af;
-        --dot-bg: #6b7280;
-        --dot-glow: none;
-        --progress-fill: linear-gradient(
-          90deg,
-          rgba(148, 163, 184, 0.18) 0%,
-          rgba(203, 213, 225, 0.62) 100%
-        );
-      }
-
-      .toast[data-theme='light'] {
-        --surface: linear-gradient(
-          155deg,
-          #ffffff 0%,
-          #f9fafb 58%,
-          #f3f5f8 100%
-        );
-        --surface-hover: linear-gradient(
-          155deg,
-          #ffffff 0%,
-          #fbfcfd 58%,
-          #f6f8fb 100%
-        );
-        --border: rgba(15, 23, 42, 0.085);
-        --border-hover: rgba(15, 23, 42, 0.15);
-        --top-specular: linear-gradient(
-          90deg,
-          transparent 6%,
-          rgba(255, 255, 255, 1) 35%,
-          rgba(255, 255, 255, 0.7) 75%,
-          transparent 95%
-        );
-        --shadow:
-          inset 0 1px 0 rgba(255, 255, 255, 0.95),
-          0 12px 24px -8px rgba(15, 23, 42, 0.16),
-          0 3px 8px -2px rgba(15, 23, 42, 0.07);
-
-        --title: #0f172a;
-        --label: rgba(71, 85, 105, 0.62);
-        --node: rgba(15, 23, 42, 0.88);
-        --sep: rgba(15, 23, 42, 0.18);
-
-        --ambient: radial-gradient(
-          ellipse 185px 104px at 10% 50%,
-          rgba(16, 185, 129, 0.115),
+        --glow-accent: radial-gradient(
+          ellipse 52% 96% at 100% 92%,
+          rgba(255, 255, 255, 0.045) 0%,
           transparent 76%
         );
-        --orb-bg: linear-gradient(
-          150deg,
-          rgba(16, 185, 129, 0.15) 0%,
-          rgba(16, 185, 129, 0.045) 100%
-        );
-        --orb-ring: rgba(16, 185, 129, 0.28);
-        --orb-glow:
-          inset 0 1px 1px rgba(255, 255, 255, 0.8),
-          0 2px 12px rgba(16, 185, 129, 0.14);
-        --orb-fg: #059669;
-
-        --pill-bg: rgba(16, 185, 129, 0.1);
-        --pill-border: rgba(16, 185, 129, 0.22);
-        --pill-fg: #047857;
-        --dot-bg: #10b981;
-        --dot-glow: 0 0 6px rgba(16, 185, 129, 0.65);
-
-        --progress-track: rgba(15, 23, 42, 0.055);
-        --progress-fill: linear-gradient(
+        --border: rgba(255, 255, 255, 0.13);
+        --border-hover: rgba(255, 255, 255, 0.22);
+        --rim-top: linear-gradient(
           90deg,
-          rgba(16, 185, 129, 0.25) 0%,
-          #10b981 100%
+          rgba(255, 255, 255, 0.44) 0%,
+          rgba(255, 255, 255, 0.15) 30%,
+          rgba(255, 255, 255, 0.04) 68%,
+          transparent 100%
         );
-      }
-
-      .toast[data-theme='light'][data-enabled='false'] {
-        --node: rgba(51, 65, 85, 0.64);
-        --ambient: radial-gradient(
-          ellipse 175px 98px at 10% 50%,
-          rgba(15, 23, 42, 0.045),
-          transparent 76%
-        );
-        --orb-bg: linear-gradient(
-          150deg,
-          rgba(15, 23, 42, 0.07) 0%,
-          rgba(15, 23, 42, 0.02) 100%
-        );
-        --orb-ring: rgba(15, 23, 42, 0.115);
-        --orb-glow: inset 0 1px 1px rgba(255, 255, 255, 0.75);
-        --orb-fg: #334155;
-
-        --pill-bg: rgba(15, 23, 42, 0.055);
-        --pill-border: rgba(15, 23, 42, 0.1);
-        --pill-fg: #475569;
-        --dot-bg: #94a3b8;
-        --dot-glow: none;
-
-        --progress-fill: linear-gradient(
-          90deg,
-          rgba(100, 116, 139, 0.18) 0%,
-          rgba(71, 85, 105, 0.52) 100%
-        );
+        --node-color: rgba(255, 255, 255, 0.68);
+        --status-color: #ffffff;
       }
 
       .toast.visible {
@@ -280,7 +159,7 @@
       }
 
       .toast.entering {
-        animation: toast-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        animation: toast-enter 230ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
 
       .toast.bumping {
@@ -288,182 +167,97 @@
       }
 
       .toast.leaving {
-        animation: toast-leave 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
-      }
-
-      .orb {
-        position: relative;
-        z-index: 1;
-        flex: 0 0 38px;
-        width: 38px;
-        height: 38px;
-        border-radius: 999px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: var(--orb-bg);
-        border: 1px solid var(--orb-ring);
-        box-shadow: var(--orb-glow);
-        color: var(--orb-fg);
-        transition:
-          background 200ms ease,
-          border-color 200ms ease,
-          box-shadow 200ms ease,
-          color 200ms ease;
-      }
-
-      .orb svg {
-        width: 19px;
-        height: 19px;
-        display: none;
-      }
-
-      .toast[data-enabled='true'] .icon-on {
-        display: block;
-      }
-
-      .toast[data-enabled='false'] .icon-off {
-        display: block;
+        animation: toast-leave 175ms cubic-bezier(0.4, 0, 1, 1) forwards;
       }
 
       .content {
         position: relative;
-        z-index: 1;
-        min-width: 0;
-        flex: 1;
+        z-index: 2;
+        width: 100%;
+        height: 100%;
+        padding: 18px 24px 22px 24px;
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: 4px;
+        gap: 7px;
       }
 
-      .header-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        min-width: 0;
-      }
-
-      .title {
-        font-size: 13.5px;
-        font-weight: 600;
-        letter-spacing: -0.015em;
-        line-height: 1.2;
-        color: var(--title);
+      .node {
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1.3;
+        letter-spacing: 0.02em;
+        color: var(--node-color);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        max-width: 100%;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.34);
       }
 
-      .status-pill {
-        flex: 0 0 auto;
-        height: 20px;
-        padding: 0 9px 0 7.5px;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        background: var(--pill-bg);
-        border: 1px solid var(--pill-border);
-        color: var(--pill-fg);
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.01em;
-        line-height: 1;
-        transition:
-          background 180ms ease,
-          border-color 180ms ease,
-          color 180ms ease;
-      }
-
-      .status-dot {
-        width: 5.5px;
-        height: 5.5px;
-        border-radius: 999px;
-        background: var(--dot-bg);
-        box-shadow: var(--dot-glow);
-        transition:
-          background 180ms ease,
-          box-shadow 180ms ease;
-      }
-
-      .toast[data-enabled='true'] .status-dot {
-        animation: dot-pulse 1.8s ease-in-out infinite;
-      }
-
-      .node-row {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        font-size: 11.5px;
-        line-height: 1.25;
-        min-width: 0;
-      }
-
-      .node-row[hidden] {
+      .node[hidden] {
         display: none;
       }
 
-      .node-icon {
-        flex: 0 0 12px;
-        width: 12px;
-        height: 12px;
-        color: var(--label);
-      }
-
-      .node-label {
-        flex: 0 0 auto;
-        color: var(--label);
-        font-weight: 400;
-      }
-
-      .node-sep {
-        flex: 0 0 auto;
-        width: 2.5px;
-        height: 2.5px;
-        border-radius: 999px;
-        background: var(--sep);
-      }
-
-      .node-value {
-        min-width: 0;
-        color: var(--node);
-        font-weight: 500;
+      .status {
+        font-size: 36px;
+        font-weight: 700;
+        line-height: 1.06;
+        letter-spacing: 0.01em;
+        color: var(--status-color);
         white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
       }
 
-      .progress-track {
+      .route-art {
         position: absolute;
-        left: 16px;
-        right: 16px;
+        right: 0;
         bottom: 0;
-        height: 1.5px;
-        border-radius: 999px;
-        background: var(--progress-track);
-        overflow: hidden;
-        z-index: 2;
+        width: 190px;
+        height: 116px;
+        pointer-events: none;
+        z-index: 1;
       }
 
-      .progress-bar {
-        height: 100%;
+      .route-art svg {
         width: 100%;
-        border-radius: 999px;
-        transform-origin: left center;
-        background: var(--progress-fill);
-        will-change: transform;
+        height: 100%;
+        display: none;
       }
 
-      .toast.paused .progress-bar {
-        animation-play-state: paused !important;
+      .toast[data-enabled='true'] .route-on {
+        display: block;
+      }
+
+      .toast[data-enabled='false'] .route-off {
+        display: block;
+      }
+
+      .toast.entering .route-in,
+      .toast.bumping .route-in {
+        stroke-dasharray: 120;
+        stroke-dashoffset: 120;
+        animation: route-draw 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+
+      .toast.entering .route-out,
+      .toast.bumping .route-out {
+        stroke-dasharray: 90;
+        stroke-dashoffset: 90;
+        animation: route-draw 260ms cubic-bezier(0.22, 1, 0.36, 1) 170ms
+          forwards;
+      }
+
+      .toast.entering .route-hub,
+      .toast.bumping .route-hub {
+        opacity: 0;
+        animation: hub-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
       }
 
       @keyframes toast-enter {
         0% {
           opacity: 0;
-          transform: translate3d(0, 10px, 0) scale(0.955);
+          transform: translate3d(16px, 0, 0) scale(0.96);
         }
         100% {
           opacity: 1;
@@ -478,7 +272,7 @@
         }
         42% {
           opacity: 1;
-          transform: translate3d(0, -1.5px, 0) scale(1.016);
+          transform: translate3d(-2px, 0, 0) scale(1.015);
         }
         100% {
           opacity: 1;
@@ -493,101 +287,143 @@
         }
         100% {
           opacity: 0;
-          transform: translate3d(0, 5px, 0) scale(0.965);
+          transform: translate3d(12px, 0, 0) scale(0.97);
         }
       }
 
-      @keyframes shrink {
-        from {
-          transform: scaleX(1);
-        }
+      @keyframes route-draw {
         to {
-          transform: scaleX(0);
+          stroke-dashoffset: 0;
         }
       }
 
-      @keyframes dot-pulse {
-        0%,
-        100% {
+      @keyframes hub-pop {
+        to {
           opacity: 1;
-          transform: scale(1);
-        }
-        50% {
-          opacity: 0.65;
-          transform: scale(0.86);
         }
       }
     </style>
   </head>
   <body>
-    <div
-      id="toast"
-      class="toast"
-      data-theme="dark"
-      data-enabled="true"
-      role="status"
-    >
-      <div class="orb" aria-hidden="true">
-        <svg
-          class="icon-on"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.85"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3.6 9h16.8" />
-          <path d="M3.6 15h16.8" />
-          <path d="M11.5 3a15 15 0 0 0 0 18" />
-          <path d="M12.5 3a15 15 0 0 1 0 18" />
+    <div id="toast" class="toast" data-enabled="true" role="status">
+      <div class="route-art" aria-hidden="true">
+        <svg class="route-on" viewBox="0 0 190 116" fill="none">
+          <defs>
+            <radialGradient id="route-halo" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff6a1a" stop-opacity="0.72" />
+              <stop offset="100%" stop-color="#ff6a1a" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient
+              id="route-egress"
+              x1="126"
+              y1="62"
+              x2="190"
+              y2="48"
+              gradientUnits="userSpaceOnUse"
+            >
+              <stop offset="0%" stop-color="#ff7a2f" stop-opacity="0.92" />
+              <stop offset="48%" stop-color="#60a5fa" stop-opacity="0.68" />
+              <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.1" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M 38 78 C 72 78, 86 38, 126 38 C 154 38, 168 28, 194 28"
+            stroke="rgba(255, 255, 255, 0.08)"
+            stroke-width="1.6"
+          />
+          <path
+            d="M 38 78 C 76 78, 92 94, 134 94 C 160 94, 174 96, 194 96"
+            stroke="rgba(255, 255, 255, 0.07)"
+            stroke-width="1.6"
+          />
+          <circle
+            cx="126"
+            cy="38"
+            r="3"
+            fill="#06070a"
+            stroke="rgba(255, 255, 255, 0.18)"
+            stroke-width="1.4"
+          />
+          <circle
+            cx="134"
+            cy="94"
+            r="3"
+            fill="#06070a"
+            stroke="rgba(255, 255, 255, 0.16)"
+            stroke-width="1.4"
+          />
+          <path
+            class="route-in"
+            d="M 36 78 C 72 78, 86 62, 126 62"
+            stroke="#ffffff"
+            stroke-width="3.2"
+            stroke-linecap="round"
+          />
+          <path
+            class="route-out"
+            d="M 126 62 C 154 62, 168 50, 194 50"
+            stroke="url(#route-egress)"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+          <g class="route-hub">
+            <circle cx="126" cy="62" r="15" fill="url(#route-halo)" />
+            <circle
+              cx="126"
+              cy="62"
+              r="5.5"
+              fill="#06070a"
+              stroke="#ff6418"
+              stroke-width="3"
+            />
+          </g>
         </svg>
-        <svg
-          class="icon-off"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.85"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
-          <line x1="12" y1="2.5" x2="12" y2="11.5" />
+        <svg class="route-off" viewBox="0 0 190 116" fill="none">
+          <path
+            d="M 38 78 C 72 78, 86 38, 126 38 C 154 38, 168 28, 194 28"
+            stroke="rgba(255, 255, 255, 0.055)"
+            stroke-width="1.4"
+          />
+          <path
+            d="M 38 78 C 76 78, 92 94, 134 94 C 160 94, 174 96, 194 96"
+            stroke="rgba(255, 255, 255, 0.05)"
+            stroke-width="1.4"
+          />
+          <path
+            class="route-in"
+            d="M 36 78 C 66 78, 78 68, 102 65"
+            stroke="rgba(255, 255, 255, 0.72)"
+            stroke-width="2.8"
+            stroke-linecap="round"
+          />
+          <path
+            d="M 140 62 C 160 62, 172 56, 194 56"
+            stroke="rgba(255, 255, 255, 0.16)"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <circle
+            class="route-hub"
+            cx="104"
+            cy="65"
+            r="4.5"
+            fill="#050506"
+            stroke="#ffffff"
+            stroke-width="2.4"
+          />
+          <circle
+            cx="138"
+            cy="62"
+            r="4"
+            fill="#050506"
+            stroke="rgba(255, 255, 255, 0.28)"
+            stroke-width="1.8"
+          />
         </svg>
       </div>
       <div class="content">
-        <div class="header-row">
-          <div id="toast-title" class="title"></div>
-          <div class="status-pill">
-            <span class="status-dot" aria-hidden="true"></span>
-            <span id="toast-badge"></span>
-          </div>
-        </div>
-        <div id="toast-node-row" class="node-row" hidden>
-          <svg
-            class="node-icon"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <circle cx="4" cy="8" r="2" />
-            <circle cx="12" cy="4.5" r="2" />
-            <circle cx="12" cy="11.5" r="2" />
-            <path d="M6 7.2 10 5.3" />
-            <path d="M6 8.8 10 10.7" />
-          </svg>
-          <span id="toast-node-label" class="node-label"></span>
-          <span class="node-sep" aria-hidden="true"></span>
-          <span id="toast-node" class="node-value"></span>
-        </div>
-      </div>
-      <div class="progress-track">
-        <div id="toast-progress" class="progress-bar"></div>
+        <div id="toast-node" class="node" hidden></div>
+        <div id="toast-status" class="status"></div>
       </div>
     </div>
     <script type="module" src="./toast/main.ts"></script>

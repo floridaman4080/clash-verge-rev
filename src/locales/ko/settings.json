@@ -177,6 +177,7 @@
           "startupScript": "시작 스크립트",
           "themeSetting": "테마 설정",
           "layoutSetting": "레이아웃 설정",
+          "proxyToastSetting": "Proxy Toast Setting",
           "misc": "기타",
           "hotkeySetting": "단축키 설정"
         }
@@ -228,6 +229,31 @@
         },
         "dialogs": {
           "editCssTitle": "CSS 편집"
+        }
+      },
+      "proxyToast": {
+        "title": "Proxy Toast Setting",
+        "fields": {
+          "duration": "Display Duration",
+          "durationHint": "Transition ~{{ms}}ms (scales with duration)",
+          "marginRight": "Distance from Right (px)",
+          "marginBottom": "Distance from Bottom (px)",
+          "presets": "Color Presets",
+          "enabledPrimaryColor": "Enabled Primary",
+          "enabledSecondaryColor": "Enabled Accent",
+          "disabledPrimaryColor": "Disabled Glow",
+          "backgroundColor": "Card Background"
+        },
+        "presets": {
+          "flameCobalt": "Flame Cobalt",
+          "emeraldCyan": "Emerald Teal",
+          "violetRose": "Aurora Violet",
+          "amberIndigo": "Amber Midnight"
+        },
+        "actions": {
+          "previewEnable": "Preview On",
+          "previewDisable": "Preview Off",
+          "resetDefault": "Reset"
         }
       },
       "layout": {

@@ -8,6 +8,7 @@ import { commands } from './bindings'
 import type {
   ChainAction,
   DownloadEvent,
+  IVergeProxyToast_Deserialize as ProxyToastSetting,
   JsonValue,
   ListenerProbe,
   ProxyPortSettings,
@@ -189,6 +190,13 @@ export async function getVergeConfig(): Promise<IVergeConfig> {
 
 export async function patchVergeConfig(payload: IVergeConfig) {
   return commands.patchVergeConfig(payload)
+}
+
+export async function previewProxyToast(
+  enabled: boolean,
+  setting?: ProxyToastSetting | null,
+) {
+  return commands.previewProxyToast(enabled, setting ?? null)
 }
 
 export async function setDnsOverride(

@@ -19,6 +19,7 @@ import { GuardState } from './mods/guard-state'
 import { HotkeyViewer } from './mods/hotkey-viewer'
 import { LayoutViewer } from './mods/layout-viewer'
 import { MiscViewer } from './mods/misc-viewer'
+import { ProxyToastViewer } from './mods/proxy-toast-viewer'
 import { SettingItem, SettingList } from './mods/setting-comp'
 import { ThemeModeSwitch } from './mods/theme-mode-switch'
 import { ThemeViewer } from './mods/theme-viewer'
@@ -69,6 +70,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
   const miscRef = useRef<DialogRef>(null)
   const themeRef = useRef<DialogRef>(null)
   const layoutRef = useRef<DialogRef>(null)
+  const proxyToastRef = useRef<DialogRef>(null)
   const updateRef = useRef<DialogRef>(null)
   const backupRef = useRef<DialogRef>(null)
 
@@ -97,6 +99,7 @@ const SettingVergeBasic = ({ onError }: Props) => {
       <HotkeyViewer ref={hotkeyRef} />
       <MiscViewer ref={miscRef} />
       <LayoutViewer ref={layoutRef} />
+      <ProxyToastViewer ref={proxyToastRef} />
       <UpdateViewer ref={updateRef} />
       <BackupViewer ref={backupRef} />
 
@@ -284,6 +287,12 @@ const SettingVergeBasic = ({ onError }: Props) => {
         data-setting-target="settings.components.verge.basic.fields.layoutSetting"
         onClick={() => layoutRef.current?.open()}
         label={t('settings.components.verge.basic.fields.layoutSetting')}
+      />
+
+      <SettingItem
+        data-setting-target="settings.components.verge.basic.fields.proxyToastSetting"
+        onClick={() => proxyToastRef.current?.open()}
+        label={t('settings.components.verge.basic.fields.proxyToastSetting')}
       />
 
       <SettingItem

@@ -774,6 +774,7 @@ export interface TranslationResources {
               language: string
               layoutSetting: string
               misc: string
+              proxyToastSetting: string
               startPage: string
               startupScript: string
               themeMode: string
@@ -831,6 +832,31 @@ export interface TranslationResources {
               hoverNavigator: string
               hoverNavigatorDelay: string
             }
+          }
+          proxyToast: {
+            actions: {
+              previewDisable: string
+              previewEnable: string
+              resetDefault: string
+            }
+            fields: {
+              backgroundColor: string
+              disabledPrimaryColor: string
+              duration: string
+              durationHint: string
+              enabledPrimaryColor: string
+              enabledSecondaryColor: string
+              marginBottom: string
+              marginRight: string
+              presets: string
+            }
+            presets: {
+              amberIndigo: string
+              emeraldCyan: string
+              flameCobalt: string
+              violetRose: string
+            }
+            title: string
           }
           theme: {
             actions: {

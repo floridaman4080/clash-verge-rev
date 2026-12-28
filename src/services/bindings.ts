@@ -130,6 +130,10 @@ export const commands = {
   getVergeConfig: () => __TAURI_INVOKE<IVerge_Serialize>('get_verge_config'),
   patchVergeConfig: (payload: IVerge_Deserialize) =>
     __TAURI_INVOKE<null>('patch_verge_config', { payload }),
+  previewProxyToast: (
+    enabled: boolean,
+    setting: IVergeProxyToast_Deserialize | null,
+  ) => __TAURI_INVOKE<null>('preview_proxy_toast', { enabled, setting }),
   testDelay: (url: string) => __TAURI_INVOKE<number>('test_delay', { url }),
   getAppDir: () => __TAURI_INVOKE<string>('get_app_dir'),
   copyIconFile: (path: string, iconInfo: IconInfo) =>
@@ -335,6 +339,30 @@ export type IProfiles_Serialize = {
 
 export type IVerge = IVerge_Serialize | IVerge_Deserialize
 
+export type IVergeProxyToast =
+  | IVergeProxyToast_Serialize
+  | IVergeProxyToast_Deserialize
+
+export type IVergeProxyToast_Deserialize = {
+  duration_ms?: number | null
+  margin_right?: number | null
+  margin_bottom?: number | null
+  enabled_primary_color?: string | null
+  enabled_secondary_color?: string | null
+  disabled_primary_color?: string | null
+  background_color?: string | null
+}
+
+export type IVergeProxyToast_Serialize = {
+  duration_ms: number | null
+  margin_right: number | null
+  margin_bottom: number | null
+  enabled_primary_color: string | null
+  enabled_secondary_color: string | null
+  disabled_primary_color: string | null
+  background_color: string | null
+}
+
 export type IVergeTestItem =
   | IVergeTestItem_Serialize
   | IVergeTestItem_Deserialize
@@ -460,6 +488,7 @@ export type IVerge_Deserialize = {
   /**  代理页面自动滚动延迟（毫秒） */
   hover_jump_navigator_delay?: number | null
   enable_external_controller?: boolean | null
+  proxy_toast_setting?: IVergeProxyToast_Deserialize | null
   tray_icon?: string | null
   verge_redir_port?: number | null
   verge_redir_enabled?: boolean | null
@@ -547,6 +576,7 @@ export type IVerge_Serialize = {
   /**  代理页面自动滚动延迟（毫秒） */
   hover_jump_navigator_delay: number | null
   enable_external_controller: boolean | null
+  proxy_toast_setting: IVergeProxyToast_Serialize | null
   tray_icon?: string | null
   verge_redir_port?: number | null
   verge_redir_enabled?: boolean | null

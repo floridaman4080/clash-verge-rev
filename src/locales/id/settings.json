@@ -177,6 +177,7 @@
           "startupScript": "Skrip Startup",
           "themeSetting": "Pengaturan Tema",
           "layoutSetting": "Pengaturan Tata Letak",
+          "proxyToastSetting": "Proxy Toast Setting",
           "misc": "Lain-lain",
           "hotkeySetting": "Pengaturan Pintasan"
         }
@@ -228,6 +229,31 @@
         },
         "dialogs": {
           "editCssTitle": "Edit CSS"
+        }
+      },
+      "proxyToast": {
+        "title": "Proxy Toast Setting",
+        "fields": {
+          "duration": "Display Duration",
+          "durationHint": "Transition ~{{ms}}ms (scales with duration)",
+          "marginRight": "Distance from Right (px)",
+          "marginBottom": "Distance from Bottom (px)",
+          "presets": "Color Presets",
+          "enabledPrimaryColor": "Enabled Primary",
+          "enabledSecondaryColor": "Enabled Accent",
+          "disabledPrimaryColor": "Disabled Glow",
+          "backgroundColor": "Card Background"
+        },
+        "presets": {
+          "flameCobalt": "Flame Cobalt",
+          "emeraldCyan": "Emerald Teal",
+          "violetRose": "Aurora Violet",
+          "amberIndigo": "Amber Midnight"
+        },
+        "actions": {
+          "previewEnable": "Preview On",
+          "previewDisable": "Preview Off",
+          "resetDefault": "Reset"
         }
       },
       "layout": {

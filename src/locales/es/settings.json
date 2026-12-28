@@ -177,6 +177,7 @@
           "startupScript": "Script de inicio",
           "themeSetting": "Configuración de tema",
           "layoutSetting": "Configuración de la interfaz",
+          "proxyToastSetting": "Proxy Toast Setting",
           "misc": "Ajustes varios",
           "hotkeySetting": "Configuración de atajos de teclado"
         }
@@ -228,6 +229,31 @@
         },
         "dialogs": {
           "editCssTitle": "Edit CSS"
+        }
+      },
+      "proxyToast": {
+        "title": "Proxy Toast Setting",
+        "fields": {
+          "duration": "Display Duration",
+          "durationHint": "Transition ~{{ms}}ms (scales with duration)",
+          "marginRight": "Distance from Right (px)",
+          "marginBottom": "Distance from Bottom (px)",
+          "presets": "Color Presets",
+          "enabledPrimaryColor": "Enabled Primary",
+          "enabledSecondaryColor": "Enabled Accent",
+          "disabledPrimaryColor": "Disabled Glow",
+          "backgroundColor": "Card Background"
+        },
+        "presets": {
+          "flameCobalt": "Flame Cobalt",
+          "emeraldCyan": "Emerald Teal",
+          "violetRose": "Aurora Violet",
+          "amberIndigo": "Amber Midnight"
+        },
+        "actions": {
+          "previewEnable": "Preview On",
+          "previewDisable": "Preview Off",
+          "resetDefault": "Reset"
         }
       },
       "layout": {

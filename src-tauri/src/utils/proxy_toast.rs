@@ -1,4 +1,8 @@
-use crate::{config::Config, core::handle, process::AsyncHandler};
+use crate::{
+    config::{Config, IVergeProxyToast},
+    core::handle,
+    process::AsyncHandler,
+};
 use clash_verge_logging::{Type, logging, logging_error};
 use parking_lot::Mutex;
 use serde::Serialize;
@@ -14,10 +18,19 @@ use tauri_plugin_mihomo::models::{Proxy, ProxyType};
 pub(crate) const TOAST_LABEL: &str = "proxy-toast";
 const TOAST_WIDTH: f64 = 368.0;
 const TOAST_HEIGHT: f64 = 142.0;
-const TOAST_MARGIN_X: f64 = 2.0;
-const TOAST_MARGIN_Y: f64 = 0.0;
-const DISPLAY_DURATION_MS: u64 = 2200;
-const FALLBACK_HIDE_MS: u64 = 15_000;
+const PAD_RIGHT: f64 = 10.0;
+const PAD_BOTTOM: f64 = 14.0;
+const DEFAULT_DURATION_MS: u64 = 2200;
+const MIN_DURATION_MS: u64 = 600;
+const MAX_DURATION_MS: u64 = 10_000;
+const DEFAULT_MARGIN_RIGHT: i32 = 12;
+const DEFAULT_MARGIN_BOTTOM: i32 = 14;
+const MAX_MARGIN_PX: i32 = 1200;
+const DEFAULT_ENABLED_PRIMARY_COLOR: &str = "#ff5500";
+const DEFAULT_ENABLED_SECONDARY_COLOR: &str = "#1860b8";
+const DEFAULT_DISABLED_PRIMARY_COLOR: &str = "#ffffff";
+const DEFAULT_BACKGROUND_COLOR: &str = "#050608";
+const FALLBACK_HIDE_BUFFER_MS: u64 = 15_000;
 const PREWARM_DELAY: Duration = Duration::from_millis(1200);
 const PROXY_QUERY_TIMEOUT: Duration = Duration::from_millis(1200);
 const MAX_CHAIN_DEPTH: usize = 16;
@@ -25,8 +38,28 @@ const MAX_CHAIN_DEPTH: usize = 16;
 static TOAST_GENERATION: AtomicU64 = AtomicU64::new(0);
 static WINDOW_READY: AtomicBool = AtomicBool::new(false);
 static WINDOW_CREATING: AtomicBool = AtomicBool::new(false);
-static LATEST_PAYLOAD: Mutex<Option<ProxyToastPayload>> = Mutex::new(None);
+static LATEST_PAYLOAD: Mutex<Option<PendingToast>> = Mutex::new(None);
 static LAST_KNOWN_NODE: Mutex<Option<String>> = Mutex::new(None);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ResolvedToastConfig {
+    duration_ms: u64,
+    margin_right: i32,
+    margin_bottom: i32,
+    enabled_primary_color: String,
+    enabled_secondary_color: String,
+    disabled_primary_color: String,
+    background_color: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProxyToastColors {
+    enabled_primary: String,
+    enabled_secondary: String,
+    disabled_primary: String,
+    background: String,
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -36,10 +69,79 @@ struct ProxyToastPayload {
     status: &'static str,
     node: Option<String>,
     duration_ms: u64,
+    colors: ProxyToastColors,
+}
+
+#[derive(Clone)]
+struct PendingToast {
+    payload: ProxyToastPayload,
+    margin_right: i32,
+    margin_bottom: i32,
 }
 
 fn is_chinese_language(language: Option<&str>) -> bool {
     language.is_some_and(|lang| lang.to_ascii_lowercase().starts_with("zh"))
+}
+
+fn sanitize_hex_color(value: Option<&str>, fallback: &str) -> String {
+    let Some(raw) = value.map(str::trim) else {
+        return fallback.to_owned();
+    };
+    let hex = raw.strip_prefix('#').unwrap_or(raw);
+    let expanded = match hex.len() {
+        3 if hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+            let mut out = String::with_capacity(6);
+            for ch in hex.chars() {
+                out.push(ch);
+                out.push(ch);
+            }
+            out
+        }
+        6 if hex.bytes().all(|b| b.is_ascii_hexdigit()) => hex.to_ascii_lowercase(),
+        _ => return fallback.to_owned(),
+    };
+    format!("#{}", expanded.to_ascii_lowercase())
+}
+
+fn resolve_toast_config(setting: Option<&IVergeProxyToast>) -> ResolvedToastConfig {
+    let duration_ms = setting
+        .and_then(|s| s.duration_ms)
+        .unwrap_or(DEFAULT_DURATION_MS)
+        .clamp(MIN_DURATION_MS, MAX_DURATION_MS);
+    let margin_right = setting
+        .and_then(|s| s.margin_right)
+        .unwrap_or(DEFAULT_MARGIN_RIGHT)
+        .clamp(0, MAX_MARGIN_PX);
+    let margin_bottom = setting
+        .and_then(|s| s.margin_bottom)
+        .unwrap_or(DEFAULT_MARGIN_BOTTOM)
+        .clamp(0, MAX_MARGIN_PX);
+    let enabled_primary_color = sanitize_hex_color(
+        setting.and_then(|s| s.enabled_primary_color.as_deref()),
+        DEFAULT_ENABLED_PRIMARY_COLOR,
+    );
+    let enabled_secondary_color = sanitize_hex_color(
+        setting.and_then(|s| s.enabled_secondary_color.as_deref()),
+        DEFAULT_ENABLED_SECONDARY_COLOR,
+    );
+    let disabled_primary_color = sanitize_hex_color(
+        setting.and_then(|s| s.disabled_primary_color.as_deref()),
+        DEFAULT_DISABLED_PRIMARY_COLOR,
+    );
+    let background_color = sanitize_hex_color(
+        setting.and_then(|s| s.background_color.as_deref()),
+        DEFAULT_BACKGROUND_COLOR,
+    );
+
+    ResolvedToastConfig {
+        duration_ms,
+        margin_right,
+        margin_bottom,
+        enabled_primary_color,
+        enabled_secondary_color,
+        disabled_primary_color,
+        background_color,
+    }
 }
 
 fn extract_match_rule_target(config: &Mapping) -> Option<&str> {
@@ -237,7 +339,7 @@ async fn fetch_current_node() -> Option<String> {
     resolved
 }
 
-fn position_bottom_right(window: &WebviewWindow) {
+fn position_window(window: &WebviewWindow, margin_right: i32, margin_bottom: i32) {
     let monitor = window
         .primary_monitor()
         .ok()
@@ -251,10 +353,17 @@ fn position_bottom_right(window: &WebviewWindow) {
     let work = monitor.work_area();
     let width_px = (TOAST_WIDTH * scale).round() as u32;
     let height_px = (TOAST_HEIGHT * scale).round() as u32;
-    let margin_x_px = (TOAST_MARGIN_X * scale).round() as i32;
-    let margin_y_px = (TOAST_MARGIN_Y * scale).round() as i32;
-    let x = work.position.x + work.size.width as i32 - width_px as i32 - margin_x_px;
-    let y = work.position.y + work.size.height as i32 - height_px as i32 - margin_y_px;
+
+    let window_right_offset = ((f64::from(margin_right) - PAD_RIGHT) * scale).round() as i32;
+    let window_bottom_offset = ((f64::from(margin_bottom) - PAD_BOTTOM) * scale).round() as i32;
+
+    let max_x = work.position.x + work.size.width as i32 - width_px as i32 + (PAD_RIGHT * scale).round() as i32;
+    let min_x = work.position.x;
+    let max_y = work.position.y + work.size.height as i32 - height_px as i32 + (PAD_BOTTOM * scale).round() as i32;
+    let min_y = work.position.y;
+
+    let x = (work.position.x + work.size.width as i32 - width_px as i32 - window_right_offset).clamp(min_x, max_x);
+    let y = (work.position.y + work.size.height as i32 - height_px as i32 - window_bottom_offset).clamp(min_y, max_y);
 
     logging_error!(
         Type::Window,
@@ -263,9 +372,10 @@ fn position_bottom_right(window: &WebviewWindow) {
     logging_error!(Type::Window, window.set_position(tauri::PhysicalPosition::new(x, y)));
 }
 
-fn schedule_fallback_hide(generation: u64) {
+fn schedule_fallback_hide(generation: u64, duration_ms: u64) {
+    let wait_ms = duration_ms.saturating_add(FALLBACK_HIDE_BUFFER_MS);
     AsyncHandler::spawn(move || async move {
-        tokio::time::sleep(Duration::from_millis(FALLBACK_HIDE_MS)).await;
+        tokio::time::sleep(Duration::from_millis(wait_ms)).await;
         if TOAST_GENERATION.load(Ordering::Acquire) != generation {
             return;
         }
@@ -282,15 +392,15 @@ fn schedule_fallback_hide(generation: u64) {
     });
 }
 
-fn display_on_ready_window(window: &WebviewWindow, payload: &ProxyToastPayload) {
-    let Ok(payload_json) = serde_json::to_string(payload) else {
+fn display_on_ready_window(window: &WebviewWindow, pending: &PendingToast) {
+    let Ok(payload_json) = serde_json::to_string(&pending.payload) else {
         return;
     };
-    position_bottom_right(window);
+    position_window(window, pending.margin_right, pending.margin_bottom);
     let script = format!("window.__PROXY_TOAST_INITIAL__ = {payload_json}; window.__showProxyToast?.({payload_json});");
     logging_error!(Type::Window, window.eval(&script));
     logging_error!(Type::Window, window.show());
-    schedule_fallback_hide(payload.generation);
+    schedule_fallback_hide(pending.payload.generation, pending.payload.duration_ms);
 }
 
 fn ensure_toast_window(app_handle: &tauri::AppHandle) {
@@ -325,18 +435,18 @@ fn ensure_toast_window(app_handle: &tauri::AppHandle) {
                 WINDOW_CREATING.store(false, Ordering::Release);
 
                 let pending = LATEST_PAYLOAD.lock().take();
-                let Some(latest_payload) = pending else {
+                let Some(latest_pending) = pending else {
                     return;
                 };
-                if TOAST_GENERATION.load(Ordering::Acquire) != latest_payload.generation {
+                if TOAST_GENERATION.load(Ordering::Acquire) != latest_pending.payload.generation {
                     return;
                 }
-                display_on_ready_window(&window, &latest_payload);
+                display_on_ready_window(&window, &latest_pending);
             });
 
     match builder.build() {
         Ok(window) => {
-            position_bottom_right(&window);
+            position_window(&window, DEFAULT_MARGIN_RIGHT, DEFAULT_MARGIN_BOTTOM);
         }
         Err(err) => {
             WINDOW_CREATING.store(false, Ordering::Release);
@@ -371,7 +481,6 @@ pub(crate) fn warm_wake() {
     let _ = app_handle.run_on_main_thread(move || {
         if let Some(window) = dispatch_handle.get_webview_window(TOAST_LABEL) {
             if WINDOW_READY.load(Ordering::Acquire) {
-                position_bottom_right(&window);
                 let _ = window.eval("void 0;");
             }
         } else {
@@ -380,16 +489,16 @@ pub(crate) fn warm_wake() {
     });
 }
 
-fn show_or_create_window(app_handle: &tauri::AppHandle, payload: ProxyToastPayload) {
+fn show_or_create_window(app_handle: &tauri::AppHandle, pending: PendingToast) {
     if let Some(window) = app_handle.get_webview_window(TOAST_LABEL)
         && WINDOW_READY.load(Ordering::Acquire)
     {
         *LATEST_PAYLOAD.lock() = None;
-        display_on_ready_window(&window, &payload);
+        display_on_ready_window(&window, &pending);
         return;
     }
 
-    *LATEST_PAYLOAD.lock() = Some(payload);
+    *LATEST_PAYLOAD.lock() = Some(pending);
     ensure_toast_window(app_handle);
 }
 
@@ -399,10 +508,10 @@ fn push_node_update(generation: u64, node: Option<String>) {
     }
     {
         let mut pending = LATEST_PAYLOAD.lock();
-        if let Some(payload) = pending.as_mut()
-            && payload.generation == generation
+        if let Some(entry) = pending.as_mut()
+            && entry.payload.generation == generation
         {
-            payload.node = node.clone();
+            entry.payload.node = node.clone();
         }
     }
     let Ok(node_json) = serde_json::to_string(&node) else {
@@ -423,13 +532,14 @@ fn push_node_update(generation: u64, node: Option<String>) {
     });
 }
 
-pub(crate) async fn show_system_proxy_toast(enabled: bool) {
+async fn show_toast_with_setting(enabled: bool, override_setting: Option<&IVergeProxyToast>) {
     if handle::Handle::global().is_exiting() {
         return;
     }
 
     let generation = TOAST_GENERATION.fetch_add(1, Ordering::AcqRel).wrapping_add(1);
     let verge = Config::verge().await.latest_arc();
+    let config = resolve_toast_config(override_setting.or(verge.proxy_toast_setting.as_ref()));
     let zh = is_chinese_language(verge.language.as_deref());
     let status = match (zh, enabled) {
         (true, true) => "已开启",
@@ -459,12 +569,22 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
         }
     };
 
-    let payload = ProxyToastPayload {
-        generation,
-        enabled,
-        status,
-        node: initial_node.clone(),
-        duration_ms: DISPLAY_DURATION_MS,
+    let pending = PendingToast {
+        payload: ProxyToastPayload {
+            generation,
+            enabled,
+            status,
+            node: initial_node.clone(),
+            duration_ms: config.duration_ms,
+            colors: ProxyToastColors {
+                enabled_primary: config.enabled_primary_color,
+                enabled_secondary: config.enabled_secondary_color,
+                disabled_primary: config.disabled_primary_color,
+                background: config.background_color,
+            },
+        },
+        margin_right: config.margin_right,
+        margin_bottom: config.margin_bottom,
     };
 
     let app_handle = handle::Handle::app_handle();
@@ -473,7 +593,7 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
         if TOAST_GENERATION.load(Ordering::Acquire) != generation {
             return;
         }
-        show_or_create_window(&dispatch_handle, payload);
+        show_or_create_window(&dispatch_handle, pending);
     });
 
     if !is_direct {
@@ -484,6 +604,14 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
             }
         });
     }
+}
+
+pub(crate) async fn show_system_proxy_toast(enabled: bool) {
+    show_toast_with_setting(enabled, None).await;
+}
+
+pub(crate) async fn preview_system_proxy_toast(enabled: bool, setting: Option<IVergeProxyToast>) {
+    show_toast_with_setting(enabled, setting.as_ref()).await;
 }
 
 pub(crate) fn close_toast() {
@@ -502,7 +630,12 @@ pub(crate) fn close_toast() {
 
 #[cfg(test)]
 mod tests {
-    use super::{resolve_current_node, resolve_node_from_selected};
+    use super::{
+        DEFAULT_BACKGROUND_COLOR, DEFAULT_DISABLED_PRIMARY_COLOR, DEFAULT_DURATION_MS, DEFAULT_ENABLED_PRIMARY_COLOR,
+        DEFAULT_ENABLED_SECONDARY_COLOR, DEFAULT_MARGIN_BOTTOM, DEFAULT_MARGIN_RIGHT, MAX_DURATION_MS, MAX_MARGIN_PX,
+        MIN_DURATION_MS, resolve_current_node, resolve_node_from_selected, resolve_toast_config,
+    };
+    use crate::config::IVergeProxyToast;
     use serde_yaml_ng::{Mapping, Value};
     use std::collections::HashMap;
     use tauri_plugin_mihomo::models::{Proxy, ProxyType};
@@ -578,5 +711,40 @@ mod tests {
             resolve_node_from_selected("rule", None, &selected).as_deref(),
             Some("HK-IEPL-02")
         );
+    }
+
+    #[test]
+    fn resolves_and_clamps_toast_settings_and_colors() {
+        let defaults = resolve_toast_config(None);
+        assert_eq!(defaults.duration_ms, DEFAULT_DURATION_MS);
+        assert_eq!(defaults.margin_right, DEFAULT_MARGIN_RIGHT);
+        assert_eq!(defaults.margin_bottom, DEFAULT_MARGIN_BOTTOM);
+        assert_eq!(defaults.enabled_primary_color, DEFAULT_ENABLED_PRIMARY_COLOR);
+        assert_eq!(defaults.enabled_secondary_color, DEFAULT_ENABLED_SECONDARY_COLOR);
+        assert_eq!(defaults.disabled_primary_color, DEFAULT_DISABLED_PRIMARY_COLOR);
+        assert_eq!(defaults.background_color, DEFAULT_BACKGROUND_COLOR);
+
+        let custom = resolve_toast_config(Some(&IVergeProxyToast {
+            duration_ms: Some(100),
+            margin_right: Some(-20),
+            margin_bottom: Some(9999),
+            enabled_primary_color: Some("#0F8".into()),
+            enabled_secondary_color: Some("not-a-color".into()),
+            disabled_primary_color: Some("AABBCC".into()),
+            background_color: Some("  #101218  ".into()),
+        }));
+        assert_eq!(custom.duration_ms, MIN_DURATION_MS);
+        assert_eq!(custom.margin_right, 0);
+        assert_eq!(custom.margin_bottom, MAX_MARGIN_PX);
+        assert_eq!(custom.enabled_primary_color, "#00ff88");
+        assert_eq!(custom.enabled_secondary_color, DEFAULT_ENABLED_SECONDARY_COLOR);
+        assert_eq!(custom.disabled_primary_color, "#aabbcc");
+        assert_eq!(custom.background_color, "#101218");
+
+        let upper = resolve_toast_config(Some(&IVergeProxyToast {
+            duration_ms: Some(99_999),
+            ..IVergeProxyToast::default()
+        }));
+        assert_eq!(upper.duration_ms, MAX_DURATION_MS);
     }
 }

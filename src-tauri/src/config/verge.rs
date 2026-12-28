@@ -203,6 +203,20 @@ pub struct IVerge {
     pub hover_jump_navigator_delay: Option<u64>,
 
     pub enable_external_controller: Option<bool>,
+
+    pub proxy_toast_setting: Option<IVergeProxyToast>,
+}
+
+#[derive(Default, Debug, Clone, Deserialize, Serialize, specta::Type)]
+#[serde(default)]
+pub struct IVergeProxyToast {
+    pub duration_ms: Option<u64>,
+    pub margin_right: Option<i32>,
+    pub margin_bottom: Option<i32>,
+    pub enabled_primary_color: Option<String>,
+    pub enabled_secondary_color: Option<String>,
+    pub disabled_primary_color: Option<String>,
+    pub background_color: Option<String>,
 }
 
 #[derive(Default, Debug, Clone, Deserialize, Serialize, specta::Type)]
@@ -510,6 +524,7 @@ impl IVerge {
         patch_opt_field!(self, patch, enable_dns_settings);
         patch_opt_field!(self, patch, home_cards);
         patch_opt_field!(self, patch, enable_external_controller);
+        patch_opt_field!(self, patch, proxy_toast_setting);
     }
 
     pub fn get_log_level(&self) -> LevelFilter {

@@ -1,9 +1,10 @@
 use super::{CmdResult, proxy_aware_error};
 use crate::{
     cmd::StringifyErr as _,
-    config::IVerge,
+    config::{IVerge, IVergeProxyToast},
     core::notification::{self, FailedOperation},
     feat,
+    utils::proxy_toast,
 };
 use clash_verge_draft::SharedDraft;
 
@@ -22,6 +23,13 @@ pub async fn patch_verge_config(payload: IVerge) -> CmdResult {
         None => feat::patch_verge(&payload, false).await,
     };
     result.map_err(|error| proxy_aware_error(&error).asking_for(operation))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn preview_proxy_toast(enabled: bool, setting: Option<IVergeProxyToast>) -> CmdResult {
+    proxy_toast::preview_system_proxy_toast(enabled, setting).await;
+    Ok(())
 }
 
 const fn system_proxy_operation(payload: &IVerge) -> Option<FailedOperation> {

@@ -177,6 +177,7 @@
           "startupScript": "启动脚本",
           "themeSetting": "主题设置",
           "layoutSetting": "界面设置",
+          "proxyToastSetting": "代理弹窗设置",
           "misc": "杂项设置",
           "hotkeySetting": "热键设置"
         }
@@ -228,6 +229,31 @@
         },
         "dialogs": {
           "editCssTitle": "编辑 CSS"
+        }
+      },
+      "proxyToast": {
+        "title": "代理弹窗设置",
+        "fields": {
+          "duration": "显示时间",
+          "durationHint": "过渡动画约 {{ms}}ms（随显示时间自适应）",
+          "marginRight": "距离屏幕右侧 (px)",
+          "marginBottom": "距离屏幕底部 (px)",
+          "presets": "配色预设",
+          "enabledPrimaryColor": "开启主色",
+          "enabledSecondaryColor": "开启副色",
+          "disabledPrimaryColor": "关闭光色",
+          "backgroundColor": "卡片底色"
+        },
+        "presets": {
+          "flameCobalt": "炽橘靛蓝",
+          "emeraldCyan": "翡翠深青",
+          "violetRose": "极光紫红",
+          "amberIndigo": "熔金午夜"
+        },
+        "actions": {
+          "previewEnable": "预览开启",
+          "previewDisable": "预览关闭",
+          "resetDefault": "恢复默认"
         }
       },
       "layout": {

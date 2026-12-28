@@ -11,24 +11,24 @@ use std::{
 use tauri::{Manager as _, WebviewWindow, utils::config::Color, webview::PageLoadEvent};
 use tauri_plugin_mihomo::models::{Proxy, ProxyType};
 
-const TOAST_LABEL: &str = "proxy-toast";
-const TOAST_WIDTH: f64 = 360.0;
-const TOAST_HEIGHT: f64 = 138.0;
-const TOAST_MARGIN_X: f64 = 4.0;
-const TOAST_MARGIN_Y: f64 = 8.0;
+pub(crate) const TOAST_LABEL: &str = "proxy-toast";
+const TOAST_WIDTH: f64 = 368.0;
+const TOAST_HEIGHT: f64 = 142.0;
+const TOAST_MARGIN_X: f64 = 2.0;
+const TOAST_MARGIN_Y: f64 = 0.0;
 const DISPLAY_DURATION_MS: u64 = 2200;
 const FALLBACK_HIDE_MS: u64 = 15_000;
 const PREWARM_DELAY: Duration = Duration::from_millis(1200);
-const PROXY_QUERY_TIMEOUT: Duration = Duration::from_millis(400);
+const PROXY_QUERY_TIMEOUT: Duration = Duration::from_millis(1200);
 const MAX_CHAIN_DEPTH: usize = 16;
 
 static TOAST_GENERATION: AtomicU64 = AtomicU64::new(0);
 static WINDOW_READY: AtomicBool = AtomicBool::new(false);
 static WINDOW_CREATING: AtomicBool = AtomicBool::new(false);
-static LATEST_PAYLOAD: Mutex<Option<(u64, String)>> = Mutex::new(None);
+static LATEST_PAYLOAD: Mutex<Option<ProxyToastPayload>> = Mutex::new(None);
 static LAST_KNOWN_NODE: Mutex<Option<String>> = Mutex::new(None);
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ProxyToastPayload {
     generation: u64,
@@ -132,6 +132,76 @@ fn resolve_current_node(
     Some(follow_selection_chain(proxies, root))
 }
 
+fn resolve_node_from_selected(
+    mode: &str,
+    runtime_config: Option<&Mapping>,
+    selected: &[(String, String)],
+) -> Option<String> {
+    if mode.eq_ignore_ascii_case("direct") {
+        return Some("DIRECT".to_owned());
+    }
+    if selected.is_empty() {
+        return None;
+    }
+
+    let map: HashMap<&str, &str> = selected
+        .iter()
+        .map(|(name, now)| (name.as_str(), now.as_str()))
+        .collect();
+
+    let follow = |start: &str| -> String {
+        let mut visited = HashSet::new();
+        let mut current = start;
+        for _ in 0..MAX_CHAIN_DEPTH {
+            if !visited.insert(current) {
+                break;
+            }
+            let Some(&next) = map.get(current) else {
+                break;
+            };
+            if next.is_empty() {
+                break;
+            }
+            current = next;
+        }
+        current.to_owned()
+    };
+
+    if mode.eq_ignore_ascii_case("global") {
+        return map.get("GLOBAL").map(|now| follow(now));
+    }
+
+    let root = runtime_config
+        .and_then(extract_match_rule_target)
+        .filter(|target| map.contains_key(*target))
+        .or_else(|| {
+            runtime_config
+                .and_then(extract_first_select_group)
+                .filter(|name| map.contains_key(*name))
+        })
+        .or_else(|| selected.first().map(|(name, _)| name.as_str()))?;
+
+    Some(follow(root))
+}
+
+async fn fallback_selected_node(mode: &str) -> Option<String> {
+    let profiles = Config::profiles().await.latest_arc();
+    let uid = profiles.current.as_ref()?;
+    let item = profiles.get_item(uid).ok()?;
+    let selected: Vec<(String, String)> = item
+        .selected
+        .as_ref()?
+        .iter()
+        .filter_map(|entry| {
+            let name = entry.name.as_deref()?.trim();
+            let now = entry.now.as_deref()?.trim();
+            (!name.is_empty() && !now.is_empty()).then(|| (name.to_owned(), now.to_owned()))
+        })
+        .collect();
+    let runtime = Config::runtime().await.latest_arc();
+    resolve_node_from_selected(mode, runtime.config.as_ref(), &selected)
+}
+
 pub(crate) fn cache_node_from_proxies(mode: &str, runtime_config: Option<&Mapping>, proxies: &HashMap<String, Proxy>) {
     if let Some(node) = resolve_current_node(mode, runtime_config, proxies) {
         *LAST_KNOWN_NODE.lock() = Some(node);
@@ -179,13 +249,17 @@ fn position_bottom_right(window: &WebviewWindow) {
 
     let scale = monitor.scale_factor();
     let work = monitor.work_area();
-    let width_px = (TOAST_WIDTH * scale).round() as i32;
-    let height_px = (TOAST_HEIGHT * scale).round() as i32;
+    let width_px = (TOAST_WIDTH * scale).round() as u32;
+    let height_px = (TOAST_HEIGHT * scale).round() as u32;
     let margin_x_px = (TOAST_MARGIN_X * scale).round() as i32;
     let margin_y_px = (TOAST_MARGIN_Y * scale).round() as i32;
-    let x = work.position.x + work.size.width as i32 - width_px - margin_x_px;
-    let y = work.position.y + work.size.height as i32 - height_px - margin_y_px;
+    let x = work.position.x + work.size.width as i32 - width_px as i32 - margin_x_px;
+    let y = work.position.y + work.size.height as i32 - height_px as i32 - margin_y_px;
 
+    logging_error!(
+        Type::Window,
+        window.set_size(tauri::PhysicalSize::new(width_px, height_px))
+    );
     logging_error!(Type::Window, window.set_position(tauri::PhysicalPosition::new(x, y)));
 }
 
@@ -208,12 +282,15 @@ fn schedule_fallback_hide(generation: u64) {
     });
 }
 
-fn display_on_ready_window(window: &WebviewWindow, generation: u64, payload_json: &str) {
+fn display_on_ready_window(window: &WebviewWindow, payload: &ProxyToastPayload) {
+    let Ok(payload_json) = serde_json::to_string(payload) else {
+        return;
+    };
     position_bottom_right(window);
     let script = format!("window.__PROXY_TOAST_INITIAL__ = {payload_json}; window.__showProxyToast?.({payload_json});");
     logging_error!(Type::Window, window.eval(&script));
     logging_error!(Type::Window, window.show());
-    schedule_fallback_hide(generation);
+    schedule_fallback_hide(payload.generation);
 }
 
 fn ensure_toast_window(app_handle: &tauri::AppHandle) {
@@ -248,13 +325,13 @@ fn ensure_toast_window(app_handle: &tauri::AppHandle) {
                 WINDOW_CREATING.store(false, Ordering::Release);
 
                 let pending = LATEST_PAYLOAD.lock().take();
-                let Some((latest_gen, latest_json)) = pending else {
+                let Some(latest_payload) = pending else {
                     return;
                 };
-                if TOAST_GENERATION.load(Ordering::Acquire) != latest_gen {
+                if TOAST_GENERATION.load(Ordering::Acquire) != latest_payload.generation {
                     return;
                 }
-                display_on_ready_window(&window, latest_gen, &latest_json);
+                display_on_ready_window(&window, &latest_payload);
             });
 
     match builder.build() {
@@ -303,22 +380,30 @@ pub(crate) fn warm_wake() {
     });
 }
 
-fn show_or_create_window(app_handle: &tauri::AppHandle, generation: u64, payload_json: &str) {
+fn show_or_create_window(app_handle: &tauri::AppHandle, payload: ProxyToastPayload) {
     if let Some(window) = app_handle.get_webview_window(TOAST_LABEL)
         && WINDOW_READY.load(Ordering::Acquire)
     {
         *LATEST_PAYLOAD.lock() = None;
-        display_on_ready_window(&window, generation, payload_json);
+        display_on_ready_window(&window, &payload);
         return;
     }
 
-    *LATEST_PAYLOAD.lock() = Some((generation, payload_json.to_owned()));
+    *LATEST_PAYLOAD.lock() = Some(payload);
     ensure_toast_window(app_handle);
 }
 
 fn push_node_update(generation: u64, node: Option<String>) {
     if TOAST_GENERATION.load(Ordering::Acquire) != generation {
         return;
+    }
+    {
+        let mut pending = LATEST_PAYLOAD.lock();
+        if let Some(payload) = pending.as_mut()
+            && payload.generation == generation
+        {
+            payload.node = node.clone();
+        }
     }
     let Ok(node_json) = serde_json::to_string(&node) else {
         return;
@@ -353,18 +438,25 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
         (false, false) => "Disabled",
     };
 
-    let is_direct = Config::clash()
+    let mode = Config::clash()
         .await
         .latest_arc()
         .0
         .get("mode")
         .and_then(Value::as_str)
-        .is_some_and(|mode| mode.eq_ignore_ascii_case("direct"));
+        .unwrap_or("rule")
+        .to_owned();
+    let is_direct = mode.eq_ignore_ascii_case("direct");
 
     let initial_node = if is_direct {
         Some("DIRECT".to_owned())
     } else {
-        LAST_KNOWN_NODE.lock().clone()
+        let cached = LAST_KNOWN_NODE.lock().clone();
+        if cached.is_some() {
+            cached
+        } else {
+            fallback_selected_node(&mode).await
+        }
     };
 
     let payload = ProxyToastPayload {
@@ -375,23 +467,19 @@ pub(crate) async fn show_system_proxy_toast(enabled: bool) {
         duration_ms: DISPLAY_DURATION_MS,
     };
 
-    let Ok(payload_json) = serde_json::to_string(&payload) else {
-        return;
-    };
-
     let app_handle = handle::Handle::app_handle();
     let dispatch_handle = app_handle.clone();
     let _ = app_handle.run_on_main_thread(move || {
         if TOAST_GENERATION.load(Ordering::Acquire) != generation {
             return;
         }
-        show_or_create_window(&dispatch_handle, generation, &payload_json);
+        show_or_create_window(&dispatch_handle, payload);
     });
 
     if !is_direct {
         AsyncHandler::spawn(move || async move {
             let fresh_node = fetch_current_node().await;
-            if fresh_node != initial_node {
+            if fresh_node.is_some() && fresh_node != initial_node {
                 push_node_update(generation, fresh_node);
             }
         });
@@ -414,7 +502,7 @@ pub(crate) fn close_toast() {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve_current_node;
+    use super::{resolve_current_node, resolve_node_from_selected};
     use serde_yaml_ng::{Mapping, Value};
     use std::collections::HashMap;
     use tauri_plugin_mihomo::models::{Proxy, ProxyType};
@@ -481,5 +569,14 @@ mod tests {
         let proxies = HashMap::from([group("A", "B"), group("B", "A")]);
 
         assert!(resolve_current_node("rule", None, &proxies).is_some());
+    }
+
+    #[test]
+    fn resolves_fallback_node_from_saved_profile_selection() {
+        let selected = vec![("Select".to_owned(), "HK-IEPL-02".to_owned())];
+        assert_eq!(
+            resolve_node_from_selected("rule", None, &selected).as_deref(),
+            Some("HK-IEPL-02")
+        );
     }
 }

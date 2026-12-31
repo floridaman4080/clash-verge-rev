@@ -1,5 +1,7 @@
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
+import { openMainWindow } from '@/services/toast-cmds'
+
 interface ProxyToastColors {
   enabledPrimary: string
   enabledSecondary: string
@@ -175,6 +177,7 @@ const applyNode = (node: string | null) => {
 const dismissWithAnimation = (fast = false) => {
   clearTimers()
   isShown = false
+  isHovered = false
   if (toastEl) {
     toastEl.classList.remove('entering', 'bumping', 'visible')
     toastEl.classList.add('leaving')
@@ -278,6 +281,8 @@ toastEl?.addEventListener('mouseleave', () => {
 })
 
 toastEl?.addEventListener('click', () => {
+  if (!isShown) return
+  void openMainWindow().catch(() => {})
   dismissWithAnimation(true)
 })
 

@@ -120,6 +120,13 @@ async fn restore_dns_after_core_stop() -> bool {
     true
 }
 
+pub async fn open_dashboard() {
+    if !lightweight::is_in_lightweight_mode() || !lightweight::exit_lightweight_mode().await {
+        let result = WindowManager::show_main_window().await;
+        logging!(info, Type::Window, "Window show result: {result:?}");
+    }
+}
+
 pub async fn open_or_close_dashboard() {
     if lightweight::is_in_lightweight_mode() {
         let _ = lightweight::exit_lightweight_mode().await;

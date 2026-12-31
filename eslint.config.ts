@@ -396,7 +396,7 @@ export default defineConfig([
     rules: boundaryRules('services'),
   },
   {
-    files: ['src/services/cmds.ts'],
+    files: ['src/services/cmds.ts', 'src/services/toast-cmds.ts'],
     rules: boundaryRules('services', { allowCommands: true }),
   },
   {

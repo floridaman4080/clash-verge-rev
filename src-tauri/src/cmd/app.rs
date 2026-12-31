@@ -37,6 +37,12 @@ pub async fn open_logs_dir() -> CmdResult<()> {
 
 #[tauri::command]
 #[specta::specta]
+pub async fn open_main_window() {
+    feat::open_dashboard().await;
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn open_devtools(app_handle: AppHandle) {
     if let Some(window) = app_handle.get_webview_window("main") {
         if !window.is_devtools_open() {

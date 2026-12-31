@@ -140,6 +140,7 @@ export const commands = {
     __TAURI_INVOKE<string>('copy_icon_file', { path, iconInfo }),
   downloadIconCache: (url: string, name: string) =>
     __TAURI_INVOKE<string>('download_icon_cache', { url, name }),
+  openMainWindow: () => __TAURI_INVOKE<void>('open_main_window'),
   openDevtools: () => __TAURI_INVOKE<void>('open_devtools'),
   exitApp: () => __TAURI_INVOKE<void>('exit_app'),
   getNetworkInterfacesInfo: () =>

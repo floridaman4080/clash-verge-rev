@@ -69,6 +69,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             cmd::get_app_dir,
             cmd::copy_icon_file,
             cmd::download_icon_cache,
+            cmd::open_main_window,
             cmd::open_devtools,
             cmd::exit_app,
             cmd::get_network_interfaces_info,
